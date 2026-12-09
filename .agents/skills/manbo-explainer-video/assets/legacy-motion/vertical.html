@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>曼波讲解视频 · 流动动效（竖屏）</title>
+<!--
+  旅人教育旧版流动动效（1080 × 1920）。从同目录 scenes.js 读取分镜。
+  页面自动播放。网址加上 ?render=1 后可以用 window.seek(t) 按秒定位。
+  场景字段见 ../../references/旧版流动动效.md。
+-->
+<style>
+  :root {
+    --bg: #F2F2EF; --ink: #141416; --mid: #6B6B70; --soft: #9A9AA0; --accent: #E8462A; --accent-d: #B8321C; --accent-l: #F27A62;
+    --sans: "PingFang SC", "Noto Sans CJK SC", "HarmonyOS Sans SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    --num: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    --title: "Source Han Serif SC VF", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
+  body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #bg { position: absolute; inset: 0; }
+  #world { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  #fx, #hud { position: absolute; inset: 0; pointer-events: none; }
+  .scene { position: absolute; width: 1080px; height: 1920px; }
+  .scene > *, .pw > * { position: absolute; }
+  .pw { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .abs { position: absolute; }
+
+  .title { font-family: var(--title); font-weight: 900; letter-spacing: 2px; line-height: 1.15; white-space: nowrap; }
+  .ch { display: inline-block; white-space: pre; }
+  .em { color: var(--accent); }
+
+  .cw { background: #fff; border-radius: 18px; border: 1px solid rgba(0,0,0,.05); box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 18px 48px rgba(20,20,30,.10); }
+  .cd { background: #1B1B1F; color: #fff; border-radius: 18px; box-shadow: 0 18px 48px rgba(0,0,0,.20); }
+  .pill { display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 26px; border-radius: 999px;
+          background: #151517; color: #fff; font: 600 26px var(--sans); white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.12); }
+  .pill.acc { background: var(--accent); box-shadow: 0 10px 28px rgba(232,70,42,.30); }
+  .pill.sm { height: 44px; font-size: 22px; padding: 0 20px; }
+  .pill.ghost { background: transparent; border: 2px dashed #A8A8AE; color: #A8A8AE; box-shadow: none; font-size: 30px; }
+  svg.lines { left: 0; top: 0; overflow: visible; }
+  .ov { border-radius: 26px; background: rgba(244,244,241,.93); border: 1px solid rgba(255,255,255,.7); overflow: visible;
+        box-shadow: 0 2px 0 rgba(0,0,0,.03), 0 30px 70px rgba(10,10,20,.28); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .ph { border-radius: 22px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .ph img { position: absolute; top: 0; display: block; }
+  .ph .lb { position: absolute; left: 20px; bottom: 18px; height: 46px; padding: 0 20px; border-radius: 999px; display: flex; align-items: center; gap: 10px;
+            background: rgba(12,12,16,.55); color: #fff; font: 600 22px var(--sans); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .ph .lb i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+
+  .src { overflow: hidden; border-radius: 16px; }
+  .src .hd { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid #ECECE8; background: #FAFAF8; }
+  .src .hd i { width: 10px; height: 10px; border-radius: 50%; background: #2E7D5B; flex: none; }
+  .src .hd b { font: 600 19px var(--sans); color: #3A3A3E; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src .hd em { font: 600 16px var(--sans); font-style: normal; color: var(--mid); background: #EEEEEA; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+  .src .im { position: absolute; left: 14px; overflow: hidden; border-radius: 6px; }
+  .src .im img { display: block; }
+  .sel { position: absolute; border: 3px solid var(--accent); background: rgba(232,70,42,.08); border-radius: 6px; opacity: 0; }
+
+  .odo { display: inline-flex; font-family: var(--num); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .odc { display: inline-block; height: 1em; overflow: hidden; }
+  .ods { display: block; }
+  .ods b { display: block; height: 1em; font-weight: inherit; }
+
+  #cursor { position: absolute; left: 0; top: 0; width: 54px; height: 54px; transform-origin: 6px 4px; }
+  .ripple { position: absolute; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; border: 3px solid var(--accent); }
+  #chip { position: absolute; right: 48px; top: 56px; height: 52px; padding: 0 24px 0 20px; border-radius: 999px; display: flex; align-items: center; gap: 12px;
+          font: 600 24px var(--sans); color: #fff; opacity: 0; }
+  #chip i { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); }
+  #subnote { position: absolute; left: 60px; right: 60px; top: 1614px; text-align: center; font: 500 24px var(--sans); color: var(--mid); opacity: 0; }
+  #sub { position: absolute; left: 50px; right: 50px; bottom: 150px; text-align: center; text-wrap: balance; font: 600 46px var(--sans); letter-spacing: 1px; line-height: 1.35; }
+  #brand { position: absolute; left: 52px; top: 74px; font: 600 15px var(--num); letter-spacing: 7px; opacity: .55; }
+  /* 现代动效六种（headline / rowlift / dots / schedule / compare / bilingual）：遮罩行 */
+  .mm { white-space: nowrap; }
+  .ml { overflow: hidden; line-height: 1.2; padding-bottom: .08em; }
+  .ml > span { display: inline-block; }
+  .ml em { font-style: normal; color: inherit; }
+</style>
+</head>
+<body>
+<div id="root">
+  <canvas id="bg" width="1080" height="1920"></canvas>
+  <div id="world"></div>
+  <div id="fx"></div>
+  <svg id="cursor" viewBox="0 0 46 46"><path d="M6 4 L6 36 L14.5 28.2 L20.2 41 L26 38.4 L20.4 25.8 L32 25.6 Z" fill="#141416" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>
+  <div id="hud"><div id="chip"><i></i><span id="chipT"></span></div><div id="subnote"></div><div id="sub"></div><div id="brand">TABITO KYOIKU</div></div>
+  <svg width="0" height="0" style="position:absolute"><filter id="mb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur id="mbg" stdDeviation="0 0"/></filter></svg>
+</div>
+<script src="scenes.js"></script>
+<script>
+const V = window.VIDEO, SCN = V.scenes, Q = new URLSearchParams(location.search);
+const ACC_RGB = [232, 70, 42];
+
+// ———————————— 工具 ————————————
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const P = (t, a, d) => clamp((t - a) / d);
+const eo = p => p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+const eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const spring = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - Math.exp(-6.5 * p) * Math.cos(8.5 * p);
+const $ = s => document.querySelector(s);
+const at = (x, def) => x && x.t !== undefined ? x.t : def;
+const mk = (parent, html) => { parent.insertAdjacentHTML("beforeend", html.trim()); return parent.lastElementChild; };
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+// 反解 eio：笔头走到 x 的时刻
+const invEio = p => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; eio(m) < p ? lo = m : hi = m; } return lo; };
+
+function enter(e, t, t0, o = {}) {
+  const { dur = .7, dy = 16, dx = 0, s = .95, blur = 10, base = "" } = o;
+  const p = P(t, t0, dur), a = eo(p), sp = spring(p);
+  e.style.opacity = p <= 0 ? 0 : clamp(p * 2.4) * (o.op ?? 1);
+  e.style.transform = `${base} translate(${dx * (1 - a)}px, ${dy * (1 - a)}px) scale(${s + (1 - s) * sp})`;
+  e.style.filter = blur && p < 1 ? `blur(${(blur * (1 - a)).toFixed(2)}px)` : "none";
+  return p;
+}
+// 逐字模糊浮现：<em> 里的关键词最后出现、染强调色
+function splitChars(e) {
+  const parts = []; e.innerHTML.split(/(<em>.*?<\/em>)/).forEach(s => {
+    if (!s) return; const em = s.startsWith("<em>"); [...s.replace(/<\/?em>/g, "")].forEach(c => parts.push({ c, em })); });
+  e.innerHTML = ""; let n = 0, k = 0; const plain = parts.filter(x => !x.em).length;
+  e._ch = parts.map(x => { const s = document.createElement("span"); s.className = "ch" + (x.em ? " em" : ""); s.textContent = x.c; e.appendChild(s);
+    return { s, o: x.em ? plain + (k++) + 2 : n++ }; });
+}
+function charsIn(e, t, t0, step = .045) {
+  e._ch.forEach(({ s, o }) => { const p = P(t, t0 + o * step, .55), a = eo(p);
+    s.style.opacity = a; s.style.filter = p < 1 ? `blur(${(10 * (1 - a)).toFixed(2)}px)` : "none"; s.style.transform = `translateX(${12 * (1 - a)}px)`; });
+}
+// 文字太宽就缩小字号（标题、卡片文字都不允许出框）
+function fit(e, maxW, min = 18) { let fs = parseFloat(getComputedStyle(e).fontSize); while (e.offsetWidth > maxW && fs > min) { fs -= 2; e.style.fontSize = fs + "px"; } }
+function makeOdo(e, n) {
+  e.classList.add("odo");
+  e.innerHTML = Array.from({ length: n }, () => `<span class="odc"><span class="ods">${[0,1,2,3,4,5,6,7,8,9,0].map(d => `<b>${d}</b>`).join("")}</span></span>`).join("");
+}
+function setOdo(e, v) {
+  const cols = [...e.children], n = cols.length;
+  cols.forEach((c, i) => { const k = n - 1 - i, base = Math.pow(10, k);
+    let pos = Math.floor(v / base) % 10;
+    pos += k === 0 ? v - Math.floor(v) : clamp((v % base) - (base - 1));
+    c.firstChild.style.transform = `translateY(${-pos}em)`; c.style.opacity = k === 0 || v >= base - 1 ? 1 : 0; });
+}
+function drawPath(p, prog) { p.style.strokeDasharray = "1 1"; p.style.strokeDashoffset = 1 - prog; p.style.opacity = prog > 0 ? 1 : 0; }
+function flowDot(dot, path, u, t0) {
+  const v = u - t0; if (v <= 0) { dot.style.opacity = 0; return; }
+  const q = (v % 1.5) / 1.5, len = path.getTotalLength(), pt = path.getPointAtLength(len * eio(q));
+  dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y); dot.style.opacity = Math.sin(Math.PI * q);
+}
+const port = (svg, x, y) => svgEl(svg, "circle", { cx: x, cy: y, r: 8, fill: "#F2F2EF", stroke: "#151517", "stroke-width": 2.5 });
+const dotEl = svg => { const d = svgEl(svg, "circle", { r: 7, fill: "var(--accent)" }); d.style.filter = "drop-shadow(0 0 8px var(--accent))"; d.style.opacity = 0; return d; };
+const day = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
+
+// ———————————— 右侧小动画（panel）：在 1160–1800 的区域里画，返回 up / 光标路线 / 连线端口 ————————————
+const PX0 = 1160, PX1 = 1800;
+const PANEL = {
+  // 时间轴：笔头从左画到右，光标骑在笔头上；bars = 期间（粗红线），marks = 单日（节点；带 card 的在上方弹出卡片）
+  axis(p, el) {
+    const AY = 560, d0 = day(p.from), d1 = day(p.to), X = s => PX0 + (day(s) - d0) / (d1 - d0) * (PX1 - PX0), T = p.t ?? 1;
+    const svg = mk(el, `<svg class="lines" width="1920" height="1080"></svg>`);
+    const ax = svgEl(svg, "line", { x1: PX0, y1: AY, x2: PX0, y2: AY, stroke: "#151517", "stroke-width": 3, "stroke-linecap": "round" });
+    const pass = x => T + 1.8 * invEio((x - PX0) / (PX1 - PX0)), headX = u => lerp(PX0, PX1, eio(P(u, T, 1.8)));
+    const items = [];
+    // 每月 1 日标月份
+    for (let y = +p.from.slice(0, 4), m = +p.from.slice(5, 7); ; m++) { if (m > 12) { m = 1; y++; } const s = `${y}-${String(m).padStart(2, "0")}-01`;
+      if (day(s) > d1) break; if (day(s) < d0) continue;
+      const x = X(s), lb = mk(el, `<div style="left:${x - 4}px;top:${AY + 22}px;font:600 22px var(--sans)">${m}月</div>`);
+      svgEl(svg, "line", { x1: x, y1: AY - 8, x2: x, y2: AY, stroke: "#151517", "stroke-width": 2 });
+      items.push(u => { lb.style.opacity = clamp((headX(u) - x) / 30); }); }
+    (p.bars || []).forEach(b => { const x0 = X(b.from), x1 = X(b.to);
+      const ln = svgEl(svg, "line", { x1: x0, y1: AY, x2: x0, y2: AY, stroke: "var(--accent)", "stroke-width": 14, "stroke-linecap": "round" });
+      const pl = b.label && mk(el, `<div class="pill sm acc" style="left:${(x0 + x1) / 2}px;top:${b.pos === "above" ? AY - 104 : AY + 60}px">${b.label}</div>`);
+      items.push(u => { const hx = headX(u); ln.setAttribute("x2", clamp(hx, x0, x1)); ln.style.opacity = hx > x0 ? 1 : 0;
+        if (pl) enter(pl, u, pass(x1), { dy: -10, s: .85, base: "translateX(-50%)" }); }); });
+    (p.marks || []).forEach(m => { const x = X(m.at), acc = !!(m.accent || m.card);
+      const ring = acc && svgEl(svg, "circle", { cx: x, cy: AY, r: 10, fill: "none", stroke: "var(--accent)", "stroke-width": 3 });
+      const nd = svgEl(svg, "circle", { cx: x, cy: AY, r: 10, fill: acc ? "var(--accent)" : "#151517" }), tp = pass(x);
+      let card, stem, pl;
+      if (m.card) { stem = svgEl(svg, "line", { x1: x, y1: AY - 82, x2: x, y2: AY - 14, stroke: "#151517", "stroke-width": 2.5, "stroke-dasharray": "6 6" });
+        card = mk(el, `<div class="cw" style="left:${clamp(x - 130, PX0 - 30, PX1 - 230)}px;top:${AY - 200}px;width:260px;height:118px;padding:20px 24px">
+          <div class="pill sm" style="position:absolute;left:22px;top:-22px;height:40px;font-size:20px">${m.label}</div>
+          <div style="font:600 30px var(--sans);margin-top:12px;white-space:nowrap">${m.card.title}</div>
+          ${m.card.sub ? `<div style="font:500 20px var(--sans);color:var(--mid);margin-top:6px;white-space:nowrap">${m.card.sub}</div>` : ""}</div>`); }
+      else pl = mk(el, `<div class="pill sm" style="left:${x}px;top:${m.pos === "above" ? AY - 104 : AY + 60}px">${m.label}</div>`);
+      items.push(u => { nd.style.opacity = u > tp ? 1 : 0; nd.setAttribute("r", 10 * spring(P(u, tp, .5)));
+        if (ring) { const rr = ((u - tp) % 1.4 + 1.4) % 1.4 / 1.4; ring.setAttribute("r", 10 + 28 * eo(rr)); ring.style.opacity = u > tp ? (1 - rr) * .9 : 0; }
+        if (card) { enter(card, u, tp + .1, { dy: 26, s: .9 }); stem.style.opacity = clamp((u - tp) / .3); }
+        if (pl) enter(pl, u, tp + .05, { dy: -10, s: .85, base: "translateX(-50%)" }); }); });
+    const hd = svgEl(svg, "circle", { cy: AY, r: 8, fill: "var(--accent)" }); hd.style.filter = "drop-shadow(0 0 10px var(--accent))";
+    const cardM = (p.marks || []).find(m => m.card);
+    return {
+      port: [PX0 - 14, AY], bb: [PX0 - 44, AY - 228, PX1 + 44, AY + 112],
+      up(u) { const hx = headX(u); ax.setAttribute("x2", hx); hd.setAttribute("cx", hx); hd.style.opacity = u > T && u < T + 2.3 ? 1 - P(u, T + 2, .3) : 0; items.forEach(f => f(u)); },
+      cur: [[T, PX0 + 18, AY + 26], [T + 1.8, PX1 + 18, AY + 26], ...(cardM ? [[T + 2.3, clamp(X(cardM.at) + 30, PX0, PX1 - 100), AY - 90]] : [])],
+      follow: [{ a: T, b: T + 1.8, fn: u => [headX(u) + 18, AY + 26] }],
+    };
+  },
+  // 立体柱状图：数字逐位滚动；accent 的柱子用强调色，其余随后变淡；ref = 参考虚线（如 200 分）
+  bars(p, el) {
+    const n = p.items.length, sp = (PX1 - 20 - PX0) / n, BW = Math.min(70, sp * .55), DEP = 20, DH = 14, T = p.t ?? 1;
+    const maxv = Math.max(...p.items.map(i => i.value)), max = p.max ?? maxv * 1.25, xs = i => PX0 + 20 + sp * (i + .5), hasAcc = p.items.some(i => i.accent);
+    const top0 = p.top ?? 380, BB = p.base ?? 720, HM = (BB - DH - 56 - top0) * max / maxv;   // 最高的柱子（含数字）正好顶到 top0
+    const svg = mk(el, `<svg class="lines" width="1920" height="1080"></svg>`);
+    const base = svgEl(svg, "line", { x1: PX0 + 20, x2: PX1, y1: BB, y2: BB, stroke: "#151517", "stroke-width": 2 });
+    const refY = p.ref ? BB - p.ref.value / max * HM : 0;
+    const ref = p.ref && svgEl(svg, "line", { x1: PX0 + 20, x2: PX0 + 20, y1: refY, y2: refY, stroke: "#151517", "stroke-width": 2, "stroke-dasharray": "8 8" });
+    const refL = p.ref && mk(el, `<div style="left:${PX1 + 8}px;top:${refY - 15}px;font:600 22px var(--num);white-space:nowrap">${p.ref.label ?? p.ref.value}</div>`);
+    const digits = String(Math.round(Math.max(...p.items.map(i => i.value)))).length;
+    const bars = p.items.map((it, i) => { const x = xs(i), a = !!it.accent;
+      const g = mk(el, `<div class="abs">
+        <div class="abs bf" style="left:${x - BW / 2}px;width:${BW}px;background:${a ? "var(--accent)" : "#1E1E22"}"></div>
+        <div class="abs bs" style="left:${x + BW / 2}px;width:${DEP}px;background:${a ? "var(--accent-d)" : "#0E0E11"}"></div>
+        <div class="abs bt" style="left:${x - BW / 2}px;width:${BW + DEP}px;height:${DH}px;background:${a ? "var(--accent-l)" : "#3A3A42"};clip-path:polygon(0 ${DH}px, ${BW}px ${DH}px, ${BW + DEP}px 0, ${DEP}px 0)"></div>
+        <div class="abs bn" style="left:${x - 70}px;width:140px;text-align:center;font-size:36px;color:${a ? "var(--accent)" : "var(--ink)"}"><span class="o" style="background:var(--bg);padding:2px 6px;border-radius:6px"></span></div>
+        <div class="abs" style="left:${x - sp / 2}px;width:${sp}px;top:${BB + 16}px;text-align:center;font:600 22px var(--sans);white-space:nowrap">${it.label}</div></div>`);
+      makeOdo(g.querySelector(".o"), digits); return { g, it, x }; });
+    const ai = Math.max(0, p.items.findIndex(i => i.accent)), ah = p.items[ai].value / max * HM;
+    return {
+      port: [PX0 - 10, 690], bb: [PX0, top0 - 10, PX1 + 70, BB + 54],
+      up(u) {
+        base.style.opacity = clamp((u - T + .1) / .3);
+        bars.forEach(({ g, it }, i) => { const q = P(u, T + i * .12, 1.2), h = Math.max(0, it.value / max * HM * spring(q)), top = BB - h;
+          g.style.opacity = q > 0 ? (hasAcc && !it.accent && u > T + 1.5 ? lerp(1, .38, eo(P(u, T + 1.5, .5))) : 1) : 0;
+          const f = g.querySelector(".bf"), s = g.querySelector(".bs"), tp = g.querySelector(".bt"), nn = g.querySelector(".bn");
+          f.style.top = top + "px"; f.style.height = h + "px";
+          s.style.top = top - DH + "px"; s.style.height = h + DH + "px"; s.style.clipPath = `polygon(0 ${DH}px, ${DEP}px 0, ${DEP}px ${h}px, 0 ${h + DH}px)`;
+          tp.style.top = top - DH + "px"; nn.style.top = top - DH - 48 + "px";
+          const nv = it.value * eo(P(u, T + i * .12, 1.5)), oe = nn.querySelector(".o");
+          if (Number.isInteger(it.value)) setOdo(oe, Math.round(nv * 100) / 100); else oe.textContent = nv.toFixed(String(it.value).split(".")[1].length); });   // 数字滚动只支持整数，小数直接写数字
+        if (ref) { ref.setAttribute("x2", lerp(PX0 + 20, PX1, eo(P(u, T + 1.8, .8)))); ref.style.opacity = u > T + 1.8 ? 1 : 0; enter(refL, u, T + 2.3, { dx: -10, dy: 0 }); }
+      },
+      cur: [[T + 1.6, xs(ai) + 2, BB - ah / 2]],
+    };
+  },
+  // 要点卡片：一张张往下出现（tag 是左侧黑胶囊，accent 的卡片带强调色描边）
+  list(p, el) {
+    const T = p.t ?? 1, its = p.items, n = its.length, H = its.some(i => i.sub) ? 104 : 80, G = 18, y0 = p.top ?? 330, W = PX1 - PX0;
+    const cards = its.map((it, i) => { const d = mk(el, `<div class="cw" style="left:${PX0}px;top:${y0 + i * (H + G)}px;width:${W}px;height:${H}px;border-radius:16px;display:flex;align-items:center;gap:18px;padding:0 24px;${it.accent ? "box-shadow:0 0 0 2.5px var(--accent), 0 18px 48px rgba(20,20,30,.10)" : ""}">
+      ${it.tag ? `<div class="pill sm ${it.accent ? "acc" : ""}" style="flex:none">${it.tag}</div>` : ""}
+      <div style="min-width:0"><div class="lt" style="font:600 28px var(--sans);white-space:nowrap">${it.title}</div>
+      ${it.sub ? `<div class="ls" style="font:500 20px var(--sans);color:var(--mid);margin-top:6px;white-space:nowrap">${it.sub}</div>` : ""}</div></div>`);
+      const tw = d.querySelector(".pill") ? d.querySelector(".pill").offsetWidth + 18 : 0;
+      fit(d.querySelector(".lt"), W - tw - 60); if (d.querySelector(".ls")) fit(d.querySelector(".ls"), W - tw - 60, 14); return d; });
+    return {
+      port: [PX0 - 10, y0 + H / 2], bb: [PX0 - 6, y0 - 6, PX1 + 6, y0 + n * (H + G) - G + 8],
+      up(u) { cards.forEach((c, i) => enter(c, u, T + i * .45, { dy: 18, dx: -10 })); },
+      cur: [[T + (n - 1) * .45 + .4, PX1 - 50, y0 + (n - 1) * (H + G) + H / 2 + 14]],
+    };
+  },
+  // 配分：几张小卡相加 = 总分（逐位滚动）；toggle = 二选一开关（理科选物理 / 化学）
+  sum(p, el) {
+    const n = p.items.length, sp = Math.min(196, (PX1 - PX0) / n), T = p.t ?? 1, total = p.total ?? p.items.reduce((a, i) => a + i.value, 0);
+    const cards = p.items.map((it, i) => mk(el, `<div class="cw" style="left:${PX0 + 20 + i * sp}px;top:300px;width:${sp - 36}px;height:170px;padding:20px 22px;border-radius:14px">
+      <div style="font:600 22px var(--sans);color:var(--mid);white-space:nowrap">${it.label}</div><div style="font:700 62px var(--num);margin-top:18px;letter-spacing:-1px">${it.value}</div></div>`));
+    const plus = p.items.slice(1).map((_, i) => mk(el, `<div style="left:${PX0 + 20 + (i + 1) * sp - 30}px;top:356px;font:300 34px var(--num);color:var(--soft)">+</div>`));
+    const eq = mk(el, `<div style="left:${PX0 + 24}px;top:520px;display:flex;align-items:baseline;gap:18px">
+      <span style="font:300 56px var(--num);color:var(--soft)">=</span><span class="o" style="font-size:104px;color:var(--accent)"></span>
+      ${p.totalLabel ? `<span style="font:600 26px var(--sans);color:var(--mid)">${p.totalLabel}</span>` : ""}</div>`);
+    const odo = eq.querySelector(".o"); makeOdo(odo, String(total).length);
+    const tg = p.toggle; let tgEl, knob, ks, ns, kc = p.items.length - 1;
+    if (tg) { kc = tg.card ?? kc;
+      tgEl = mk(el, `<div style="left:${PX0 + 24}px;top:700px;width:620px;height:110px">
+        ${tg.label ? `<div style="font:600 24px var(--sans);color:var(--mid)">${tg.label}</div>` : ""}
+        <div class="abs" style="left:0;top:46px;width:300px;height:56px;border-radius:999px;background:#E6E6E2">
+          <div class="abs knob" style="left:4px;top:4px;width:146px;height:48px;border-radius:999px;background:#151517"></div>
+          ${tg.options.map((o, i) => `<div class="abs ko" style="left:${4 + i * 146}px;top:4px;width:146px;height:48px;line-height:48px;text-align:center;font:600 24px var(--sans)">${o}</div>`).join("")}</div>
+        <div class="abs" style="left:320px;top:58px;width:300px;height:34px;font:600 24px var(--sans);color:var(--accent)">
+          ${(tg.notes || []).map(s => `<span class="abs kn" style="white-space:nowrap">${s}</span>`).join("")}</div></div>`);
+      knob = tgEl.querySelector(".knob"); ks = [...tgEl.querySelectorAll(".ko")]; ns = [...tgEl.querySelectorAll(".kn")]; }
+    const TT = tg ? at(tg, T + 3.2) : 0;
+    return {
+      port: [PX0 - 10, 385], bb: [PX0 + 4, 290, PX1 + 10, tg ? 814 : 650],
+      up(u) {
+        cards.forEach((c, i) => { enter(c, u, T + i * .15, { dy: 16 });
+          if (tg && i === kc) c.style.boxShadow = u > TT - .9 ? `0 0 0 ${2.5 * eo(P(u, TT - .9, .3))}px var(--accent), 0 18px 48px rgba(20,20,30,.10)` : ""; });
+        plus.forEach((e, i) => enter(e, u, T + .2 + i * .15, { dy: 0 }));
+        enter(eq, u, T + .7, { dy: 10 }); setOdo(odo, Math.round(total * eo(P(u, T + .8, 1.4)) * 100) / 100);
+        if (tg) { enter(tgEl, u, TT - 1.1, { dy: 10 }); const k = spring(P(u, TT, .55)); knob.style.transform = `translateX(${146 * k}px)`;
+          ks.forEach((e, i) => e.style.color = (k < .5) === (i === 0) ? "#fff" : "var(--ink)");
+          const w = eo(P(u, TT + .05, .4)); if (ns[0]) ns[0].style.opacity = 1 - w; if (ns[1]) ns[1].style.opacity = w; }
+      },
+      cur: tg ? [[TT - .5, PX0 + 24 + 223, 788], [TT, PX0 + 24 + 223, 788]] : [[T + 2.2, PX1 - 60, 600]],
+      ripple: tg ? [TT] : [],
+    };
+  },
+};
+
+// ———————————— 场景（竖屏 1080×1920）————————————
+// 内容区 Z0–Z1：上面是品牌和章节胶囊（到 108px），下面是字幕（两行时从 1646px 起）。动效一律不能超出这个范围
+const SW = 1080, SH = 1920, CX = 540, CY = 960, Z0 = 140, Z1 = 1610;
+const IMGS = {};
+const hit = (a, b, m = 0) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) + m - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) + m - Math.max(a[1], b[1]));
+const BUILD = {
+  // 深色大标题（开场 / 收尾）。card: { img, source, tag, b/e/w } —— 说到这里时标题上移缩小，官方截图卡从下面升起
+  hero(sc, el) {
+    const lines = sc.lines || ["<em>下课</em>"], n = lines.length, dark = sc._dark, C = sc.card;
+    const sizes = sc.sizes || lines.map((_, i) => n === 1 ? 120 : i === n - 1 ? 104 : 64);
+    const bh = sizes.reduce((a, s) => a + s * 1.15, 0) + 26 * (n - 1), mid = 860;
+    const grp = mk(el, `<div class="pw" style="width:${SW}px;height:${SH}px;transform-origin:${CX}px ${mid}px"></div>`);
+    let y = mid - bh / 2;
+    const els = lines.map((s, i) => { const d = mk(grp, `<div class="title" style="left:0;top:${y}px;font-size:${sizes[i]}px;color:${dark ? "#fff" : "var(--ink)"}">${s}</div>`);
+      y += sizes[i] * 1.15 + 26; fit(d, 980); d.style.left = (SW - d.offsetWidth) / 2 + "px"; splitChars(d); return d; });
+    const t0 = sc._E + .25;
+    let card, CT = 0, KS = .62, DY = 0;
+    if (C) { const im = IMGS[C.img], hd = C.source ? 66 : 14;
+      DY = Z0 + 30 + bh * KS / 2 - mid;   // 标题缩小后贴到内容区顶部
+      const top = mid + DY + bh * KS / 2 + 50;
+      let w = 952, h = im.naturalHeight * w / im.naturalWidth; const maxH = Z1 - top - hd - 14; if (h > maxH) { h = maxH; w = im.naturalWidth * h / im.naturalHeight; }
+      CT = at(C, t0 + 2);
+      card = mk(el, `<div class="cw src" style="left:${CX - (w + 28) / 2}px;top:${top}px;width:${w + 28}px;height:${hd + h + 14}px">
+        ${C.source ? `<div class="hd"><i></i><b>${C.source}</b>${C.tag ? `<em>${C.tag}</em>` : ""}</div>` : ""}
+        <div class="im" style="top:${hd}px;width:${w}px;height:${h}px"><img src="${C.img}" style="width:${w}px"></div></div>`); }
+    // 校区照片叠放：photos: [{ img, label, b/e/d }]，说到时标题上移缩小，照片错开叠放滑入
+    const PH = sc.photos || [], NM = sc.name;
+    let stack = [], wrap = null;
+    if (PH.length) {
+      DY = Z0 + 30 + bh * KS / 2 - mid; CT = at(PH[0], t0 + 2);
+      const top = mid + DY + bh * KS / 2 + 44, PW = 880, m = PH.length, h0 = PW * 2 / 3, BY = Z1 - 44, step = m > 1 ? Math.min((BY - top - h0) / (m - 1), h0 * .62) : 0;
+      const y0 = top + (BY - top - h0 - step * (m - 1)) / 2, OFF = [-46, 46, -24], ROT = [-3, 2.6, -1.8];
+      wrap = mk(el, `<div class="pw" style="width:${SW}px;height:${SH}px"></div>`);
+      stack = PH.map((p, i) => { const d = mk(wrap, `<div class="ph" style="box-sizing:border-box;left:${CX - PW / 2 + OFF[i % 3]}px;top:${y0 + i * step}px;width:${PW}px;height:${h0}px;border:8px solid #fff">
+        <img src="${p.img}" style="width:${PW * 1.06}px;left:${-PW * .03}px">${p.label ? `<div class="lb"><i></i>${p.label}</div>` : ""}</div>`);
+        return { d, img: d.querySelector("img"), t: at(p, CT + i * .5), dir: i % 2 ? 1 : -1, rot: ROT[i % 3] }; });
+    }
+    // 校名冲击：name: { text, w, s }，念到校名的同时压暗、闪白、放射线，校名砸到画面中央并震动
+    let hit_ = null;
+    if (NM) { const NT = at(NM, t0 + 4);
+      const dm = mk(el, `<div style="left:0;top:0;width:${SW}px;height:${SH}px;opacity:0;background:radial-gradient(ellipse at 50% 46%, rgba(20,8,6,.42), rgba(8,8,12,.74))"></div>`);
+      const rs = mk(el, `<svg class="lines" width="${SW}" height="${SH}" style="transform-origin:${CX}px 880px;opacity:0"></svg>`);
+      for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, r0 = 300 + (i * 37 % 120), r1 = r0 + 240 + (i * 53 % 420);
+        svgEl(rs, "line", { x1: CX + Math.cos(a) * r0, y1: 880 + Math.sin(a) * r0, x2: CX + Math.cos(a) * r1, y2: 880 + Math.sin(a) * r1, stroke: i % 3 ? "#fff" : "var(--accent)", "stroke-width": i % 2 ? 5 : 3, "stroke-linecap": "round" }); }
+      const tx = mk(el, `<div class="title" style="left:0;top:0;font-size:${NM.size || 156}px;color:#fff;text-shadow:0 0 70px rgba(232,70,42,.8),0 12px 40px rgba(0,0,0,.65)">${NM.text}</div>`);
+      fit(tx, 970); tx.style.left = CX - tx.offsetWidth / 2 + "px"; tx.style.top = 880 - tx.offsetHeight / 2 + "px";
+      const bar = mk(el, `<div style="left:${CX - tx.offsetWidth / 2}px;top:${880 + tx.offsetHeight / 2 + 26}px;width:${tx.offsetWidth}px;height:12px;border-radius:6px;background:var(--accent);transform:scaleX(0)"></div>`);
+      const fl = mk(el, `<div style="left:0;top:0;width:${SW}px;height:${SH}px;background:#fff;opacity:0"></div>`);
+      hit_ = { NT, dm, rs, tx, bar, fl }; }
+    return { up(u) {
+      els.forEach((d, i) => charsIn(d, u, t0 + i * .45, i === n - 1 ? .05 : .045));
+      if (card) { const k = spring(P(u, CT, .9)); grp.style.transform = `translateY(${DY * k}px) scale(${1 - (1 - KS) * k})`; cardIn(card, u, CT + .1); }
+      if (stack.length) { const k = spring(P(u, CT, .9)); grp.style.transform = `translateY(${DY * k}px) scale(${1 - (1 - KS) * k})`;
+        stack.forEach(({ d, img, t, dir, rot }) => { enter(d, u, t, { dx: 130 * dir, dy: 30, s: .92, dur: .75, base: `rotate(${rot}deg)` });
+          img.style.transform = `translateX(${dir * 26 * (1 - 2 * clamp((u - t) / 7))}px)`; }); }
+      if (hit_) { const { NT, dm, rs, tx, bar, fl } = hit_, q = u - NT, amp = q > .08 ? 34 * Math.pow(1 - clamp((q - .08) / .5), 2) : 0, sx = amp * Math.sin(u * 83), sy = amp * Math.cos(u * 67);
+        grp.style.opacity = 1 - eo(P(u, NT - .04, .18)); dm.style.opacity = eo(P(u, NT - .02, .16));
+        if (wrap) wrap.style.transform = `translate(${sx * .6}px, ${sy * .6}px)`;
+        tx.style.opacity = clamp(q / .07); const s = q <= 0 ? 2.8 : lerp(2.8, 1, eo(clamp(q / .2))) - .07 * Math.sin(Math.PI * clamp((q - .16) / .3));
+        tx.style.transform = `translate(${sx}px, ${sy}px) scale(${s})`; tx.style.filter = q < .14 ? `blur(${(14 * (1 - clamp(q / .14))).toFixed(1)}px)` : "none";
+        bar.style.transform = `translate(${sx}px, ${sy}px) scaleX(${eo(P(u, NT + .24, .45))})`;
+        rs.style.opacity = q > .05 ? 1 - clamp((q - .1) / .5) : 0; rs.style.transform = `scale(${lerp(.6, 1.7, eo(P(u, NT + .05, .65)))})`;
+        fl.style.opacity = q > .07 ? .8 * (1 - clamp((q - .07) / .26)) : 0; }
+    }, cur: [] };
+  },
+  // 校园照片：几张照片依次滑入（左右交替），说到校名时校名浮在照片上、照片稍微压暗
+  // { type: "campus", photos: [{ img, label, b/e/w }], title: "东京理科大学", titleAt: { w: "东京理科大学" } }
+  campus(sc, el) {
+    const ph = sc.photos, n = ph.length, G = 22, D = sc._E;
+    let PW = 1000, hs = ph.map(p => PW * IMGS[p.img].naturalHeight / IMGS[p.img].naturalWidth);
+    let tot = hs.reduce((a, b) => a + b, 0) + G * (n - 1);
+    if (tot > Z1 - Z0 + 20) { const k = (Z1 - Z0 + 20 - G * (n - 1)) / (tot - G * (n - 1)); PW *= k; hs = hs.map(h => h * k); tot = Z1 - Z0 + 20; }
+    let y = Z0 - 10 + (Z1 - Z0 + 20 - tot) / 2;
+    const P_ = ph.map((p, i) => { const h = hs[i], d = mk(el, `<div class="ph" style="left:${CX - PW / 2}px;top:${y}px;width:${PW}px;height:${h}px">
+        <img src="${p.img}" style="width:${PW * 1.06}px;left:${-PW * .03}px">${p.label ? `<div class="lb"><i></i>${p.label}</div>` : ""}</div>`);
+      y += h + G; return { d, img: d.querySelector("img"), t: at(p, D + .15 + i * .35), dir: i % 2 ? 1 : -1 }; });
+    const TT = sc.title ? at(sc.titleAt, D + 2) : 1e9;
+    const tt = sc.title && mk(el, `<div style="left:0;top:0;padding:22px 46px;border-radius:28px;background:rgba(12,12,16,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)">
+      <div class="title" style="position:relative;font-size:${sc.titleSize || 96}px;color:#fff">${sc.title}</div></div>`);
+    if (tt) { fit(tt.firstElementChild, 900); tt.style.left = CX - tt.offsetWidth / 2 + "px"; tt.style.top = Z0 - 10 + (Z1 - Z0 + 20) / 2 - tt.offsetHeight / 2 + "px"; splitChars(tt.firstElementChild); }
+    return { up(u) {
+      P_.forEach(({ d, img, t, dir }) => { enter(d, u, t, { dx: 90 * dir, dy: 0, s: .96, dur: .8 });
+        img.style.transform = `translateX(${dir * PW * .03 * (1 - 2 * clamp((u - t) / 7))}px)`;   // 缓慢平移（不放大）
+        d.style.filter = (d.style.filter === "none" ? "" : d.style.filter) + ` brightness(${1 - .3 * eo(P(u, TT - .1, .5))})`; });
+      if (tt) { enter(tt, u, TT - .05, { dy: 20, s: .9, blur: 8 }); charsIn(tt.firstElementChild, u, TT, .05); }
+    }, cur: [] };
+  },
+  // 吐槽 / 原话卡片 + 下方关键词（关键词出现时卡片变淡）
+  quotes(sc, el) {
+    const cards = sc.cards.map(c => typeof c === "string" ? { text: c } : c), n = cards.length, CH = 120, G = 26, N = sc.notice, D = sc._E, X = 60, W = 960;
+    const m = (sc.side || []).length, SH_ = m * 112, blockH = (N ? 130 : 0) + n * CH + (n - 1) * G + (m ? 100 + SH_ : 0);
+    const top0 = Z0 + (Z1 - Z0 - blockH) / 2 + (N ? 130 : 0);
+    const nt = N ? at(N, D + .2) : 0;
+    const note = N && mk(el, `<div class="cw" style="left:${X}px;top:${top0 - 130}px;width:${W}px;height:96px;display:flex;align-items:center;gap:18px;padding:0 26px">
+      ${N.tag ? `<div class="pill sm acc" style="flex:none">${N.tag}</div>` : ""}<div class="nt" style="font:600 28px var(--sans);white-space:nowrap">${N.title}</div>
+      <div style="flex:1"></div>${N.right ? `<div style="font:600 22px var(--num), var(--sans);color:var(--mid);white-space:nowrap">${N.right}</div>` : ""}</div>`);
+    if (note) fit(note.querySelector(".nt"), 520);
+    const ce = cards.map((c, i) => { const d = mk(el, `<div class="cw" style="left:${X}px;top:${top0 + i * (CH + G)}px;width:${W}px;height:${CH}px;display:flex;align-items:center;gap:20px;padding:0 28px">
+      <div style="width:56px;height:56px;border-radius:50%;background:#E4E4E0;flex:none"></div>
+      <div class="qt" style="font:500 34px var(--sans);white-space:nowrap">${c.text}</div></div>`);
+      const q = d.querySelector(".qt"); fit(q, W - 140); const chars = [...q.textContent]; q.innerHTML = chars.map(ch => `<span>${ch}</span>`).join("");
+      return { d, sp: [...q.children], t: at(c, N ? nt + 1 + i * .5 : D + .2 + i * .22) }; });
+    const sideTop = top0 + n * (CH + G) - G + 100;
+    const side = (sc.side || []).map((s, i) => { const d = mk(el, `<div class="title" style="left:0;top:${sideTop + i * 112}px;font-size:80px">${s.text}</div>`);
+      fit(d, 960); d.style.left = CX - d.offsetWidth / 2 + "px"; splitChars(d); return { d, t: at(s, D + 2 + i * .6) }; });
+    const t1 = side.length ? side[0].t : 99, last = n - 1, lastY = top0 + last * (CH + G) + CH / 2 + 18;
+    const cur = [[D, 900, 1560]];
+    if (note) cur.push([nt + .6, 960, top0 - 130 + 62]);
+    ce.forEach((c, i) => cur.push([c.t + .5, 940, top0 + i * (CH + G) + CH / 2 + 18]));
+    if (side.length) cur.push([t1 - .1, 940, lastY], [t1 + .6, 960, sideTop + m * 112 + 30]);
+    return {
+      up(u) {
+        if (note) { enter(note, u, nt, { dy: -20 }); if (u > ce[0].t) note.style.opacity = lerp(1, .55, eo(P(u, ce[0].t, .5))); }
+        ce.forEach(({ d, sp, t }, i) => { enter(d, u, t, { dy: 30, base: `rotate(${-1.2 + i * .8}deg)` });
+          const dur = Math.min(1.2, sp.length * .04); sp.forEach((x, k) => { x.style.opacity = u > t + .2 + dur * k / sp.length ? 1 : 0; });
+          if (u > t1 - .2) d.style.opacity = lerp(1, .45, eo(P(u, t1 - .2, .6)));
+          d.style.boxShadow = i === last && u > t + .6 && u < t1 - .2 ? "0 0 0 3px var(--accent), 0 18px 48px rgba(20,20,30,.12)" : ""; });
+        side.forEach(s => charsIn(s.d, u, s.t));
+      },
+      cur,
+    };
+  },
+  // 几条路线卡片（一排）→ 光标点开其中一张、移到中间 → 下面竖着连出要点节点链（最后一个先是“?”，点一下变成结论）
+  routes(sc, el) {
+    const cs = sc.cards, n = cs.length, GP = 20, CW = (980 - (n - 1) * GP) / n, CHh = 230, x0 = 50, D = sc._E;
+    const ch = sc.chain, items = ch ? ch.items : [], k = items.length, PG = 128, PH = 66;
+    const top = Z0 + (Z1 - Z0 - (CHh + 110 + k * PG)) / 2;
+    const pk = sc.pick ?? { card: n - 1 }, pt = at(pk, D + 2.6), ct = at(ch, pt + 1.6);
+    const cards = cs.map((c, i) => { const d = mk(el, `<div class="cd" style="left:${x0 + i * (CW + GP)}px;top:${top}px;width:${CW}px;height:${CHh}px;padding:30px 26px">
+      <div class="rt" style="display:inline-block;font:600 46px var(--sans);white-space:nowrap">${c.title}</div>
+      ${c.sub ? `<div class="rs" style="display:table;font:500 22px var(--sans);color:#9A9AA0;margin-top:10px;white-space:nowrap">${c.sub}</div>` : ""}
+      ${c.tag ? `<div class="pill sm" style="position:absolute;left:24px;bottom:26px;font-size:20px;height:42px;padding:0 16px;background:rgba(255,255,255,.1);box-shadow:none">${c.tag}</div>` : ""}
+      <div class="ring" style="position:absolute;inset:-9px;border-radius:26px;border:3px solid var(--accent);opacity:0"></div></div>`);
+      fit(d.querySelector(".rt"), CW - 52); if (d.querySelector(".rs")) fit(d.querySelector(".rs"), CW - 52, 14); const tg = d.querySelector(".pill"); if (tg) fit(tg, CW - 48, 14); return d; });
+    const svg = mk(el, `<svg class="lines" width="${SW}" height="${SH}"></svg>`);
+    const ph = ch && ch.reveal !== false && k > 1, py0 = top + CHh + 110;
+    const pills = items.map((s, i) => mk(el, `<div class="pill ${i === k - 1 ? "acc" : ""}" style="left:0;top:${py0 + i * PG}px;height:${PH}px;font-size:30px;padding:0 32px">${s}</div>`));
+    pills.forEach(p => { fit(p, 960, 18); p.style.left = CX - p.offsetWidth / 2 + "px"; });
+    const ghost = ph ? mk(el, `<div class="pill ghost" style="left:${CX - pills[k - 1].offsetWidth / 2}px;top:${py0 + (k - 1) * PG}px;height:${PH}px;width:${pills[k - 1].offsetWidth}px">?</div>`) : null;
+    const portY = top + CHh + 40, segs = pills.map((p, i) => { const y1 = i ? py0 + (i - 1) * PG + PH : portY, y2 = py0 + i * PG;
+      return svgEl(svg, "path", { d: `M${CX} ${y1} L${CX} ${y2}`, pathLength: 1, fill: "none", stroke: "#151517", "stroke-width": 2.5 }); });
+    const pr = port(svg, CX, portY), dot = dotEl(svg), endY = py0 + (k - 1) * PG;
+    const cardX = i => x0 + i * (CW + GP), cur = [[D, 900, 1560]];
+    cs.forEach((_, i) => { if (i !== pk.card) cur.push([D + 1 + i * .5, cardX(i) + CW * .62, top + CHh * .62]); });
+    const ccx = cardX(pk.card) + CW * .62, mvX = CX - CW / 2 - cardX(pk.card);
+    cur.push([pt - .3, ccx, top + CHh * .62], [pt + .2, ccx, top + CHh * .62], [pt + 1.3, CX + 120, portY + 30]);
+    const tPh = ct + (k - 1) * .5 + .2, tClick = ct + k * .5 + .5;
+    if (ph) cur.push([tPh + .3, CX + 120, portY + 30], [tClick - .1, CX + 30, endY + PH / 2 + 10], [tClick + .3, CX + 30, endY + PH / 2 + 10]);
+    return {
+      up(u) {
+        const mv = spring(P(u, pt + .7, .9));
+        cards.forEach((c, i) => { const p = enter(c, u, D + .2 + i * .12, { dy: 24 });
+          if (i !== pk.card) { if (u > pt + .1) { const f = eo(P(u, pt + .1, .5)), o = eo(P(u, pt + .6, .5)); c.style.opacity = (1 - .6 * f) * (1 - o); c.style.filter = `blur(${8 * o}px)`; c.style.transform = `translateY(${-16 * o}px)`; } }
+          else { if (p >= 1) c.style.transform = `translate(${mvX * mv}px, ${-10 * eo(P(u, pt, .3)) * (1 - mv)}px) scale(${1 + .12 * mv})`;
+            const r = c.querySelector(".ring"); r.style.opacity = eo(P(u, pt, .25)); } });
+        pr.style.opacity = u > ct - .05 ? 1 : 0;
+        segs.forEach((s, i) => drawPath(s, eo(P(u, ct + i * .5, .35))));
+        pills.forEach((p, i) => { if (i === k - 1 && ph) enter(p, u, tClick + .05, { dy: 0, s: .7, blur: 6 }); else enter(p, u, ct + i * .5 + .25, { dy: 0, s: .8 }); });
+        if (ghost) { enter(ghost, u, tPh, { dy: 0, s: .8 }); if (u > tClick) { const q = eo(P(u, tClick, .25)); ghost.style.opacity = 1 - q; ghost.style.transform = `scale(${1 + .1 * q})`; } }
+        if (k) { const fl = u - (ph ? tClick + .4 : ct + k * .5 + .3);
+          if (fl > 0) { const q = (fl % 1.6) / 1.6; dot.setAttribute("cx", CX); dot.setAttribute("cy", lerp(portY, endY, eio(q))); dot.style.opacity = Math.sin(Math.PI * q); } else dot.style.opacity = 0; }
+      },
+      cur, ripple: [pt, ...(ph ? [tClick] : [])],
+    };
+  },
+  // 官方资料卡为主（占满宽度）+ 光标拖拽框选 + 框外压暗；小动画放在浮于图片上的玻璃卡里（自动避开选框），选框和玻璃卡之间连线
+  // 竖屏专用可选字段：ovAt: "below" / "above" / "top"（贴在资料卡下沿 / 上沿 / 压在图片上部）、ov（玻璃卡相对资料卡顶部的 y，像素）、ovMaxH（玻璃卡最大高度，默认 640）、vMaxH（资料卡最大高度）
+  evidence(sc, el) {
+    const PANS = [].concat(sc.panels || sc.panel || []), hasP = PANS.length > 0;
+    const im = IMGS[sc.img], iw = im.naturalWidth, ih = im.naturalHeight, D = sc._E, hd = sc.source ? 66 : 14;
+    const SELS = [].concat(sc.select || []).map((S, i) => ({ S, ST: at(S, D + 1.6 + i * 3) }));
+    SELS.forEach((x, i) => { if (i) x.ST = Math.max(x.ST, SELS[i - 1].ST + 1.5); });   // 相邻两个框至少隔 1.5 秒，框完整显示不少于 0.75 秒
+    SELS.forEach((x, i) => { x.next = SELS[i + 1] ? SELS[i + 1].ST : 1e9; });
+    const T0 = SELS.length ? SELS[0].ST + 1.4 : D + 1;
+    // 1) 小动画先按横屏坐标画在 .pw 里，量出范围 bb，再缩放进玻璃卡
+    const PAD = 34, OVW = 980, OVH = sc.ovMaxH || 640;
+    const PN = PANS.map((p, i) => { const ov = mk(el, `<div class="ov"></div>`), box = mk(ov, `<div class="pw"></div>`), T = at(p, i ? T0 + 3 * i : T0);
+      const tt = p.title && mk(box, `<div class="title" style="left:${PX0}px;top:250px;font-size:50px">${p.title}</div>`);
+      if (tt) { fit(tt, PX1 - PX0); splitChars(tt); }
+      let st = null, sn = null;
+      if (!i && sc.title) { st = mk(box, `<div class="title" style="left:${PX0}px;top:250px;font-size:50px">${sc.title}</div>`); fit(st, PX1 - PX0); splitChars(st); }
+      if (!i && sc.note) sn = mk(box, `<div style="left:${PX0 + 4}px;top:322px;font:500 22px var(--sans);color:var(--mid);white-space:nowrap">${sc.note}</div>`);
+      const r = PANEL[p.kind]({ ...p, t: T }, box), bb = r.bb.slice();
+      if (tt || st) bb[1] = Math.min(bb[1], 240); if (sn) bb[1] = Math.min(bb[1], 240);
+      const bw = bb[2] - bb[0], bh = bb[3] - bb[1], k = Math.min(1.3, (OVW - 2 * PAD) / bw, (OVH - 2 * PAD) / bh);
+      const ow = bw * k + 2 * PAD, oh = bh * k + 2 * PAD;
+      Object.assign(ov.style, { width: ow + "px", height: oh + "px" });
+      box.style.transform = `translate(${PAD - bb[0] * k}px, ${PAD - bb[1] * k}px) scale(${k})`;
+      return { ov, box, T, tt, st, sn, r, bb, k, ow, oh }; });
+    PN.forEach((x, i) => { x.end = PN[i + 1] ? PN[i + 1].T - .35 : 1e9; });
+    const OH = hasP ? Math.max(...PN.map(x => x.oh)) : 0;
+    // 2) 资料卡：占满宽度；太高就按高度缩
+    let W = 1000, s = (W - 28) / iw, h = ih * s;
+    const stacked = hasP && (sc.ovAt === "below" || sc.ovAt === "above") ? OH - 12 : 0;
+    const maxH = Math.min(sc.vMaxH || sc.maxH || 1e9, Z1 - Z0 - stacked) - hd - 14; if (h > maxH) { s = maxH / ih; h = maxH; W = iw * s + 28; }
+    const CHt = hd + h + 14;
+    // 3) 玻璃卡位置（相对资料卡顶部）：默认压在图片下沿；挡住选框就上下挪，挑挡得最少的位置
+    const selR = SELS.map(x => [CX - W / 2 + 14 + x.S.box[0] * s, hd + x.S.box[1] * s, x.S.box[2] * s, x.S.box[3] * s]);
+    const OWm = hasP ? Math.max(...PN.map(x => x.ow)) : 0, ovX = CX - OWm / 2;
+    let rel = 0;
+    if (hasP) {
+      const minOv = Math.min(OH * .5, h * .4), def = CHt - Math.max(minOv, CHt + OH - (Z1 - Z0));
+      const fits = r => Math.max(CHt, r + OH) - Math.min(0, r) <= Z1 - Z0 + 1;
+      const cost = r => selR.reduce((a, b) => a + hit([ovX, r, OWm, OH], b, 18) / ((b[2] + 18) * (b[3] + 18)), 0) * 1000 + Math.abs(r - def);   // 按每个选框被挡住的比例算：小选框整个被挡最糟
+      rel = def;
+      if (sc.ov !== undefined) rel = sc.ov;
+      else if (sc.ovAt === "below") rel = CHt - 12;          // 宽而矮的原表：玻璃卡只压住资料卡下沿，表格整张露出
+      else if (sc.ovAt === "above") rel = -OH + 12;
+      else if (sc.ovAt === "top") rel = hd + 30;               // 压在图片上部（下方有要框选的地方时）
+      else if (cost(def) - Math.abs(0) >= 1) for (let r = -OH + 60; r <= CHt - 60; r += 6) if (fits(r) && cost(r) < cost(rel)) rel = r;
+    }
+    const gTop = Math.min(0, hasP ? rel : 0), gBot = Math.max(CHt, hasP ? rel + OH : 0);
+    const cy = Z0 + (Z1 - Z0 - (gBot - gTop)) / 2 - gTop, cx = CX - W / 2, ox = cx + 14, oy = cy + hd, ovY = cy + rel;
+    const card = mk(el, `<div class="cw src" style="left:${cx}px;top:${cy}px;width:${W}px;height:${CHt}px">
+      ${sc.source ? `<div class="hd"><i></i><b>${sc.source}</b>${sc.tag ? `<em>${sc.tag}</em>` : ""}</div>` : ""}
+      <div class="im" style="top:${hd}px;width:${W - 28}px;height:${h}px"><img src="${sc.img}" style="width:${W - 28}px"></div></div>`);
+    el.insertBefore(card, el.firstChild);   // 资料卡在最底层，玻璃卡浮在上面
+    const view = card.querySelector(".im");
+    PN.forEach(x => Object.assign(x.ov.style, { left: CX - x.ow / 2 + "px", top: ovY + "px" }));
+    const mapP = (x, P_) => [CX - P_.ow / 2 + PAD + (x[0] - P_.bb[0]) * P_.k, ovY + PAD + (x[1] - P_.bb[1]) * P_.k];
+    // 框外压暗：默认白色淡化；dim: "dark" 时四周变暗
+    const DIM = sc.dim === "dark" ? "rgba(18,18,22," : "rgba(255,255,255,", DIMA = sc.dim === "dark" ? .58 : .62;
+    SELS.forEach(x => { const S = x.S; x.B = [ox + S.box[0] * s, oy + S.box[1] * s, S.box[2] * s, S.box[3] * s]; x.e = mk(view, `<div class="sel"></div>`);
+      if (S.label) { x.tagE = mk(el, `<div class="pill acc" style="left:0;top:0;height:58px;font-size:32px;white-space:nowrap">${S.label}</div>`); const w = x.tagE.offsetWidth, B = x.B;
+        x.tagE.style.left = clamp(B[0] + B[2] - w - 8, 40, SW - 40 - w) + "px"; x.tagE.style.top = (B[1] - 66 > oy ? B[1] - 66 : B[1] + B[3] + 8) + "px"; } });
+    const ovR = [ovX, ovY, OWm, OH];
+    const pl = sc.pill && mk(el, `<div class="pill acc" style="left:0;top:0;height:62px;font-size:30px">${sc.pill.text}</div>`), plS = SELS[sc.pill?.sel ?? 0];
+    if (pl) { const w = pl.offsetWidth, q = plS ? plS.B : [ox + W / 2, oy + h - 80, 0, 0], L = clamp(q[0] + q[2] - w, 50, SW - 50 - w);
+      let T_ = q[1] + q[3] + 22; if (hasP && hit([L, T_, w, 62], ovR, 10)) T_ = q[1] - 84; pl.style.left = L + "px"; pl.style.top = T_ + "px"; }
+    const PLT = pl ? at(sc.pill, (plS ? plS.ST : D) + .8) : 0;
+    const panelAt = u => PN.filter(x => u >= x.T - .6).pop() || PN[0];
+    // 连线：选框 → 玻璃卡边缘（上下方向）；玻璃卡和选框左右并排时不连
+    const svg = mk(el, `<svg class="lines" width="${SW}" height="${SH}"></svg>`);
+    const LINKS = !hasP ? [] : SELS.map((x, i) => { const B = x.B, sx = B[0] + B[2] / 2;
+      const LT = i ? x.ST + .85 : Math.max(x.ST + .85, PN[0].T - .5);
+      let a, b; if (ovY >= B[1] + B[3] - 4) { a = [sx, B[1] + B[3]]; b = [clamp(sx, ovX + 60, ovX + OWm - 60), ovY]; }
+      else if (ovY + OH <= B[1] + 4) { a = [sx, B[1]]; b = [clamp(sx, ovX + 60, ovX + OWm - 60), ovY + OH]; } else return null;
+      if (Math.abs(b[1] - a[1]) < 24 || Math.abs(b[1] - a[1]) > 200) return null;   // 太近不连；太远的线会穿过题面，也不连
+      const my = (a[1] + b[1]) / 2;
+      const path = svgEl(svg, "path", { d: `M${a[0]},${a[1]} C${a[0]},${my} ${b[0]},${my} ${b[0]},${b[1]}`, pathLength: 1, fill: "none", stroke: "#151517", "stroke-width": 3 });
+      return { path, p0: port(svg, ...a), p1: port(svg, ...b), dot: dotEl(svg), LT, end: x.next }; }).filter(Boolean);
+    const cur = [[D, 900, 1560]], press = [], ripple = [];
+    SELS.forEach(x => { const B = x.B; cur.push([x.ST - .1, B[0], B[1]], [x.ST, B[0], B[1]], [x.ST + .75, B[0] + B[2], B[1] + B[3]], [x.ST + .9, B[0] + B[2], B[1] + B[3]]);
+      press.push([x.ST, x.ST + .75]); ripple.push(x.ST + .75); });
+    PN.forEach(x => (x.r.cur || []).forEach(([u, a, b]) => cur.push([u, ...mapP([a, b], x)])));
+    const follow = [].concat(...PN.map(x => (x.r.follow || []).map(f => ({ a: f.a, b: f.b, fn: u => mapP(f.fn(u), x) }))));
+    return {
+      up(u) {
+        cardIn(card, u, D);
+        SELS.forEach(x => { const B = x.B, x0 = B[0] - ox, y0 = B[1] - oy, gone = eo(P(u, x.next, .3)), g = eio(P(u, x.ST, .75));   // 选框按时间展开，不跟随光标位置，保证最后完整盖住 box
+          if (x.tagE) enter(x.tagE, u, x.ST + .7, { dy: 0, s: .7, op: 1 - gone });
+          Object.assign(x.e.style, { left: x0 + "px", top: y0 + "px", width: B[2] * g + "px", height: B[3] * g + "px",
+            opacity: u > x.ST ? 1 - gone : 0, boxShadow: `0 0 0 3000px ${DIM}${(DIMA * eo(P(u, x.ST + .8, .5)) * (1 - gone)).toFixed(3)})` }); });
+        if (pl) enter(pl, u, PLT, { dy: 0, s: .7 });
+        LINKS.forEach(l => { const g = 1 - eo(P(u, l.end, .3)); drawPath(l.path, eio(P(u, l.LT, .55)) * (g > 0 ? 1 : 0)); l.path.style.opacity = u > l.LT ? g : 0;
+          l.p0.style.opacity = u > l.LT - .05 ? g : 0; l.p1.style.opacity = u > l.LT + .5 ? g : 0; flowDot(l.dot, l.path, u, l.LT + .7); if (g < 1) l.dot.style.opacity = 0; });
+        PN.forEach(x => { const o = 1 - eo(P(u, x.end, .3));
+          enter(x.ov, u, x.T - .45, { dy: 40, s: .94, op: o }); x.ov.style.visibility = o > 0 && u > x.T - .45 ? "visible" : "hidden";
+          if (o > 0) { if (x.tt) charsIn(x.tt, u, x.T - .3); if (x.st) charsIn(x.st, u, x.T - .3); if (x.sn) enter(x.sn, u, x.T, { dy: 8 }); x.r.up(u); } });
+      },
+      cur, press, ripple: ripple.concat(...PN.map(x => x.r.ripple || [])), follow,
+    };
+  },
+  // 整页小动画（不配资料图时用）：panel 放大居中
+  panel(sc, el) {
+    const k = sc.scale ?? 1.4, tx = CX - 1480 * k, ty = 880 - 555 * k, pw = mk(el, `<div class="pw" style="transform:translate(${tx}px, ${ty}px) scale(${k})"></div>`);
+    const p = PANEL[sc.panel.kind]({ ...sc.panel, t: at(sc.panel, sc._D + .6) }, pw);
+    const title = sc.title && mk(el, `<div class="title" style="left:60px;top:${Z0 + 40}px;font-size:60px">${sc.title}</div>`);
+    if (title) { fit(title, 960); splitChars(title); }
+    sc._map = (x, y) => [tx + x * k, ty + y * k];
+    return { up(u) { if (title) charsIn(title, u, sc._D + .2); p.up(u); }, cur: [[sc._D, 900, 1560], ...p.cur], follow: p.follow || [], ripple: p.ripple || [] };
+  },
+  // 参考资料页：编号 + 资料名 + 网址（太长自动简写）
+  refs(sc, el) {
+    const its = sc.items, W = 960, H = 100, G = 18, x0 = CX - W / 2, y0 = Z0 + (Z1 - Z0 - its.length * (H + G)) / 2 + 50;
+    const short = u => { const m = String(u).replace(/^https?:\/\//, ""); if (m.length <= 44) return m; const p = m.split("/"); return `${p[0]}/…/${p[p.length - 1]}`.slice(0, 52); };
+    const title = mk(el, `<div class="title" style="left:${x0}px;top:${y0 - 130}px;font-size:64px">本期参考<em>资料</em></div>`); splitChars(title);
+    const rows = its.map((it, i) => { const d = mk(el, `<div class="cw" style="left:${x0}px;top:${y0 + i * (H + G)}px;width:${W}px;height:${H}px;border-radius:16px;display:flex;align-items:center;gap:18px;padding:0 24px">
+        <div style="width:42px;height:42px;border-radius:50%;background:#151517;color:#fff;font:700 20px var(--num);display:flex;align-items:center;justify-content:center;flex:none">${i + 1}</div>
+        <div style="min-width:0"><div class="rt" style="font:600 28px var(--sans);white-space:nowrap">${it.title}</div>
+        <div style="font:500 19px var(--num);color:var(--mid);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:${W - 110}px">${short(it.url)}</div></div></div>`);
+      fit(d.querySelector(".rt"), W - 110); return d; });
+    return { up(u) { charsIn(title, u, sc._E + .1); rows.forEach((r, i) => enter(r, u, sc._E + .4 + i * .1, { dy: 18 })); }, cur: [[sc._D, 900, 1560]] };
+  },
+};
+BUILD.end = BUILD.hero;
+
+// ———————————— 现代动效六种（2026-11-02 用户认可）————————————
+// headline 大字排版 / rowlift 原表行抽出 / dots 数据点重排 / schedule 时间轴平移 / compare 对比手风琴 / bilingual 聚光对照翻译
+// 现代动效的场景名称见 ../../references/旧版流动动效.md。
+// 这六种只用四条不回弹的曲线（taste-skill motion 规范）：短动作 QUICK、揭示 REVEAL、画面内移动 MOVE、离场 LEAVE。
+const bez = (x1, y1, x2, y2) => k => { if (k <= 0) return 0; if (k >= 1) return 1; let lo = 0, hi = 1, s = k;
+  for (let i = 0; i < 26; i++) { s = (lo + hi) / 2; const x = 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s; if (x < k) lo = s; else hi = s; }
+  return 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s; };
+const QUICK = bez(.22, 1, .36, 1), REVEAL = bez(.16, 1, .3, 1), MOVE = bez(.76, 0, .24, 1), LEAVE = bez(.55, .055, .675, .19);
+// 遮罩行：整行从下方遮罩里升起（不逐字）；show(k, o)：k = 入场进度，o = 向上离场进度
+function mline(parent, html, x, y, cls = "", style = "") {
+  if (!/line-height/.test(style)) style += ";line-height:1.2";   // font 简写会把行高重置成 normal，这里统一回 1.2
+  const w = mk(parent, `<div class="mm ml ${cls}" style="left:${x}px;top:${y}px;${style}"><span>${html}</span></div>`), s = w.firstElementChild;
+  return { w, s, show(k, o = 0) { s.style.transform = `translateY(${o > 0 ? -o * 105 : (1 - k) * 105}%)`; s.style.opacity = k > 0 && o < 1 ? 1 : 0; } };
+}
+const fmtN = n => Math.round(n).toLocaleString("en-US");
+const seeded = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+// 官方资料卡（和 evidence 同款外观）。宽 W、最高 maxH；返回原图像素 → 画面坐标的换算
+function docCard(el, img, top, W, source, tag, maxH = 1e9, crop = null) {
+  const im = IMGS[img], iw = im.naturalWidth, y0 = crop ? crop[0] : 0, ih = (crop ? crop[1] : im.naturalHeight) - y0, hd = source ? 66 : 14;
+  let s = (W - 28) / iw, h = ih * s;
+  if (hd + h + 14 > maxH) { h = maxH - hd - 14; s = h / ih; W = iw * s + 28; }
+  const x = CX - W / 2, c = mk(el, `<div class="cw src" style="left:${x}px;top:${top}px;width:${W}px;height:${hd + h + 14}px">
+    ${source ? `<div class="hd"><i></i><b>${source}</b>${tag ? `<em>${tag}</em>` : ""}</div>` : ""}
+    <div class="im" style="top:${hd}px;width:${iw * s}px;height:${h}px"><img src="${img}" style="width:${iw * s}px;position:absolute;left:0;top:${-y0 * s}px"></div></div>`);
+  return { c, s, W, H: hd + h + 14, X: v => x + 14 + v * s, Y: v => top + hd + (v - y0) * s, iw: iw * s, ih: h };
+}
+Object.assign(BUILD, {
+  // ① 大字排版：结论整句从遮罩里升起；focus 句出现时前面各句变灰让位；num 句是数字滚轮；card 是从下方升起的官方资料卡
+  // { type: "headline", lines: [{ text: "只看共通考试的<em>分数</em>。", b: 2 }, { text: "东京理科大学", b: 3, focus: true }, { num: 456, unit: "/ 600", b: 4 }, { text: "约 76%", small: true, b: 4 }],
+  //   card: { img, source, tag, crop: [y0, y1], rows: [{ y, h, b }], b } }
+  headline(sc, el) {
+    const D = sc._E, C = sc.card, X0 = 70, GAP = 18;
+    const spec = (sc.lines || []).map((l, i) => { const o = typeof l === "string" ? { text: l } : l, kind = o.num !== undefined ? "num" : o.small ? "small" : "big";
+      const size = o.size || (kind === "num" ? 220 : kind === "small" ? 40 : 96);
+      return { o, kind, size, h: kind === "num" ? size * 1.16 : kind === "small" ? size * 1.5 : size * 1.28, t: at(o, D + .3 + i * 1.0) }; });
+    const linesH = spec.reduce((a, x) => a + x.h, 0) + GAP * Math.max(0, spec.length - 1);
+    let cardMax = 0, CT = 0;
+    if (C) { CT = at(C, D + 2); cardMax = Z1 - Z0 - 20 - linesH - 60; }
+    let cardH = 0;
+    if (C) { const im = IMGS[C.img], cr = C.crop || [0, im.naturalHeight]; cardH = Math.min(cardMax, (C.source ? 66 : 14) + (cr[1] - cr[0]) * 912 / im.naturalWidth + 14); }
+    let y = Z0 + 10 + Math.max(0, (Z1 - Z0 - 20 - linesH - (C ? 60 + cardH : 0)) / 2);
+    const items = spec.map(x => {
+      let r, odo = null;
+      if (x.kind === "num") {
+        r = mline(el, `<span class="hn"></span><span style="font:700 ${Math.round(x.size * .34)}px var(--num);color:var(--mid);margin-left:${Math.round(x.size * .1)}px">${x.o.unit || ""}</span>`, X0, y, "", `font:700 ${x.size}px var(--num);line-height:1.16`);
+        odo = r.w.querySelector(".hn"); makeOdo(odo, String(Math.round(x.o.num)).length);
+      } else if (x.kind === "small") r = mline(el, x.o.text, X0 + 4, y, "", `font:600 ${x.size}px var(--sans);color:var(--ink2, #3B3F46)`);
+      else { r = mline(el, x.o.text, X0, y, "title", `font-size:${x.size}px`); fit(r.w, SW - 2 * X0); }
+      const bars = [...r.w.querySelectorAll("em")].map(em => mk(el, `<div style="left:${X0 + em.offsetLeft}px;top:${y + r.w.offsetHeight - 10}px;width:${em.offsetWidth}px;height:10px;border-radius:5px;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)"></div>`));
+      const it = { ...x, r, odo, bars }; y += x.h + GAP; return it; });
+    let card = null, rows = [];
+    if (C) { const d = docCard(el, C.img, y + 60 - GAP, 960, C.source, C.tag, cardH, C.crop); card = d.c;
+      rows = (C.rows || []).map((rw, i) => ({ e: mk(el, `<div style="left:${d.X(0)}px;top:${d.Y(rw.y)}px;width:${d.iw}px;height:${(rw.h || 37) * d.s}px;background:rgba(232,70,42,.13);border-left:6px solid var(--accent);transform-origin:0 50%;transform:scaleX(0)"></div>`), t: at(rw, CT + 1 + i * 1.1) })); }
+    const focus = items.map((x, i) => ({ i, t: x.t, f: !!x.o.focus })).filter(x => x.f);
+    return { up(u) {
+      items.forEach((x, i) => { x.r.show(REVEAL(P(u, x.t, .8)));
+        const dim = Math.max(0, ...focus.filter(f => f.i > i).map(f => MOVE(P(u, f.t - .1, .6))));
+        x.r.w.style.opacity = 1 - .7 * dim; x.bars.forEach(b => { b.style.transform = `scaleX(${MOVE(P(u, x.t + .8, .5))})`; b.style.opacity = 1 - .6 * dim; });
+        if (x.odo) setOdo(x.odo, x.o.num * REVEAL(P(u, x.t + .05, 1.1))); });
+      if (card) { const k = REVEAL(P(u, CT, 1.0)); card.style.opacity = k; card.style.transform = `translateY(${(1 - k) * 260}px)`;
+        rows.forEach(r => { r.e.style.transform = `scaleX(${MOVE(P(u, r.t, .5))})`; r.e.style.opacity = k; }); }
+    }, cur: [[sc._D, 900, 1560]] };
+  },
+
+  // ② 原表行抽出：表格压淡，讲到的那一行被光标拖出来，下方展开明细卡；换行时条带先回原位，再抽下一行，数字上下替换
+  // { type: "rowlift", img, source, tag, rowH: 37, labels: [["报名人数", "人"], …], accent: 3, rows: [{ y: 147, name: "数理科学科", values: ["416", …], b: 1 }, …] }
+  rowlift(sc, el) {
+    const D = sc._E, R = sc.rows, LB = sc.labels, n = LB.length, im = IMGS[sc.img], rowH = sc.rowH || 37, cardH = 96 + n * 86 + 12;
+    const hd = sc.source ? 66 : 14, avail = Z1 - Z0 - 10;
+    let s = 972 / im.naturalWidth; const fixed = 40 + 18 + cardH;
+    if (hd + 14 + (im.naturalHeight + rowH) * s + fixed > avail) s = (avail - fixed - hd - 14) / (im.naturalHeight + rowH);
+    const docH = hd + im.naturalHeight * s + 14, stripH = rowH * s, top = Z0 + 5 + (avail - docH - stripH - fixed) / 2;
+    const d = docCard(el, sc.img, top, im.naturalWidth * s + 28, sc.source, sc.tag);
+    const veil = mk(el, `<div style="left:${d.X(0)}px;top:${d.Y(0)}px;width:${d.iw}px;height:${d.ih}px;background:rgba(242,242,239,.74);opacity:0"></div>`);
+    const slot = mk(el, `<div style="left:${d.X(0)}px;width:${d.iw}px;height:${stripH}px;background:rgba(232,70,42,.10);border:2px dashed rgba(232,70,42,.5);box-sizing:border-box;border-radius:4px;opacity:0"></div>`);
+    const strip = mk(el, `<div class="mm" style="left:${d.X(0)}px;top:0;width:${d.iw}px;height:${stripH}px;overflow:hidden;background:#fff;border-radius:8px;opacity:0"><img src="${sc.img}" style="position:absolute;left:0;width:${d.iw}px"></div>`), simg = strip.firstElementChild;
+    const SY = top + docH + 40, specY = SY + stripH + 18;
+    const spec = mk(el, `<div class="cw mm" style="left:${CX - 500}px;top:${specY}px;width:1000px;height:0;overflow:hidden"></div>`);
+    const ttl = mk(spec, `<div style="position:absolute;left:36px;top:24px;width:920px;height:58px;overflow:hidden"></div>`);
+    const tsp = R.map(r => mk(ttl, `<span style="position:absolute;left:0;top:0;font:800 44px var(--sans);white-space:nowrap;line-height:58px">${r.name}</span>`));
+    const rws = LB.map(([lb, unit], j) => { const rw = mk(spec, `<div style="position:absolute;left:0;right:0;top:${96 + j * 86}px;height:86px;border-top:1.5px solid #E6E6E2;${j === sc.accent ? "background:rgba(232,70,42,.10);" : ""}">
+        <div style="position:absolute;left:36px;top:0;font:600 34px var(--sans);line-height:86px;color:#3B3B40;white-space:nowrap">${lb}</div>
+        <div class="v" style="position:absolute;right:36px;top:13px;width:420px;height:60px;overflow:hidden"></div></div>`);
+      const v = rw.querySelector(".v"), sps = R.map(r => mk(v, `<span style="position:absolute;right:0;top:0;font:800 50px var(--num);line-height:60px;white-space:nowrap">${r.values[j]}<small style="font:600 28px var(--sans);color:var(--mid);margin-left:6px">${unit || ""}</small></span>`));
+      return { rw, sps }; });
+    const T = []; R.forEach((r, i) => { T[i] = Math.max(at(r, i ? T[i - 1] + 4 : D + 1.6), i ? T[i - 1] + 2.4 : 0); });
+    const px = d.X(0) + d.iw - 70, py = i => d.Y(R[i].y) + stripH / 2, sy = SY + stripH / 2;
+    const cur = [[sc._D, 900, 1560]], press = [], ripple = [];
+    R.forEach((r, i) => { const a = i ? T[i] + .45 : T[i], b = a + (i ? .65 : .75);
+      cur.push([a - .05, px, py(i)], [b, px, sy], [b + .25, px, sy]); press.push([a, b]); ripple.push(a); });
+    const swap = (u, i, j, base) => { const inn = i ? MOVE(P(u, T[i] + base + j * .08, .45)) : 1, out = i + 1 < R.length ? MOVE(P(u, T[i + 1] + base + j * .08, .45)) : 0; return [inn, out]; };
+    return { up(u) {
+      const dk = REVEAL(P(u, D, .9)); d.c.style.opacity = dk; d.c.style.transform = `translateY(${(1 - dk) * 40}px)`;
+      veil.style.opacity = MOVE(P(u, T[0] - .2, .5));
+      let c = 0; R.forEach((_, i) => { if (i && u >= T[i] + .4) c = i; });
+      const back = c + 1 < R.length ? MOVE(P(u, T[c + 1] - .2, .55)) : 0;
+      const lift = (c ? MOVE(P(u, T[c] + .45, .65)) : MOVE(P(u, T[0], .75))) * (1 - back);
+      const y0 = d.Y(R[c].y);
+      simg.style.top = `${-R[c].y * d.s}px`;
+      strip.style.top = `${lerp(y0, SY, lift)}px`; strip.style.opacity = u >= T[0] - .05 ? 1 : 0;
+      strip.style.boxShadow = `0 ${lerp(0, 18, lift)}px ${lerp(0, 40, lift)}px rgba(17,19,24,${(.18 * lift).toFixed(3)})`;
+      slot.style.top = `${y0}px`; slot.style.opacity = lift > .02 ? 1 : 0;
+      const op = REVEAL(P(u, T[0] + .7, .8)); spec.style.height = `${op * cardH}px`; spec.style.opacity = op > 0 ? 1 : 0;
+      tsp.forEach((e, i) => { const [a, o] = swap(u, i, 0, .8); e.style.transform = `translateY(${o > 0 ? -o * 100 : (1 - a) * 100}%)`; e.style.opacity = a * (1 - o); });
+      rws.forEach((o, j) => { const k = QUICK(P(u, T[0] + 1.0 + j * .1, .4)); o.rw.style.opacity = k; o.rw.style.transform = `translateY(${(1 - k) * 14}px)`;
+        o.sps.forEach((e, i) => { const [a, b] = swap(u, i, j, .9); e.style.transform = `translateY(${b > 0 ? -b * 100 : (1 - a) * 100}%)`; e.style.opacity = a * (1 - b); }); });
+    }, cur, press, ripple };
+  },
+
+  // ③ 数据点重排：1 点 = unit 人；合格的点变红，再把红点按列排到左边，直接看出比例；最后一两句大字结论
+  // { type: "dots", head, total: { label, value, b }, part: { label, value, b }, unit: 100, sort: { b, label, sub, rest }, note, lines: [{ text, b }] }
+  dots(sc, el) {
+    const D = sc._E, TO = sc.total, PA = sc.part, unit = sc.unit || 100, COLS = sc.cols || 12, X0 = 70, GW = SW - 2 * X0;
+    const N = Math.round(TO.value / unit), NP = Math.round(PA.value / unit);
+    if (N > 240) throw new Error(`dots：${N} 个点太多，请把 unit 调大（每点代表更多人）`);
+    const ROWS = Math.ceil(N / COLS), cell = GW / COLS, DS = Math.round(cell * .76), pct = Math.round(PA.value / TO.value * 100);
+    const LS = sc.lines || [], headH = (sc.head ? 70 : 0) + 200, gridH = ROWS * cell, footH = 150, linesH = LS.length * 92;
+    let y = Z0 + 10 + Math.max(0, (Z1 - Z0 - 20 - headH - gridH - footH - linesH - 30) / 2);
+    const head = sc.head ? mline(el, sc.head, X0, y, "", "font:700 34px var(--sans);color:var(--mid)") : null; if (head) y += 70;
+    const leg = (o, yy, col) => ({ l: mk(el, `<div class="mm" style="left:${X0}px;top:${yy + 26}px;display:flex;align-items:center;gap:18px;font:600 34px var(--sans);color:#3B3B40;opacity:0"><i style="width:26px;height:26px;border-radius:50%;background:${col};display:block"></i>${o.label}</div>`),
+      n: mk(el, `<div class="mm" style="right:${X0}px;top:${yy}px;font:700 66px var(--num);font-variant-numeric:tabular-nums;color:${col === "#C9CCD1" ? "var(--ink)" : "var(--accent)"};opacity:0">0</div>`) });
+    const LA = leg(TO, y, "#C9CCD1"), LP = leg(PA, y + 100, "var(--accent)"); y += 200;
+    const GY = y + (cell - DS) / 2, GX = X0 + (cell - DS) / 2, rnd = seeded(N * 131 + NP), idx = [...Array(N).keys()];
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const passSet = new Set(idx.slice(0, NP)), order = idx.slice(0, NP); let rp = 0, rf = NP;
+    const dots = [...Array(N).keys()].map(i => { const pass = passSet.has(i), to = pass ? rp++ : rf++;
+      return { e: mk(el, `<div style="left:0;top:0;width:${DS}px;height:${DS}px;border-radius:50%;background:#C9CCD1;opacity:0;z-index:${pass ? 2 : 1}"></div>`), i, pass,
+        a: [GX + (i % COLS) * cell, GY + Math.floor(i / COLS) * cell], b: [GX + Math.floor(to / ROWS) * cell, GY + (to % ROWS) * cell], col: Math.floor(to / ROWS), turn: pass ? order.indexOf(i) : 0 }; });
+    y += gridH;
+    const rc = Math.ceil(NP / ROWS), bx1 = X0 + rc * cell - (cell - DS) / 2, by = y + 4;
+    const brA = mk(el, `<div style="left:${X0 + (cell - DS) / 2}px;top:${by}px;width:${bx1 - X0 - (cell - DS) / 2}px;height:18px;border:3px solid var(--accent);border-top:0;transform-origin:0 0;transform:scaleX(0)"></div>`);
+    const brB = mk(el, `<div style="left:${bx1 + (cell - DS)}px;top:${by}px;width:${X0 + GW - (cell - DS) / 2 - bx1 - (cell - DS)}px;height:18px;border:3px solid #B4B4BA;border-top:0;transform-origin:0 0;transform:scaleX(0)"></div>`);
+    const SO = sc.sort || {};
+    const la = mline(el, `${SO.label || `${pct}%`}${SO.sub ? `<small style="font:600 26px var(--sans);color:var(--mid);margin-left:10px">${SO.sub}</small>` : ""}`, X0 + (cell - DS) / 2, by + 34, "", "font:700 36px var(--sans);color:var(--accent)");
+    const lb = mline(el, SO.rest || `其余 ${100 - pct}%`, bx1 + (cell - DS), by + 34, "", "font:700 36px var(--sans);color:#3B3B40");
+    const note = sc.note ? mline(el, sc.note, X0, by + 100, "", "font:500 24px var(--sans);color:var(--mid)") : null;
+    y = by + footH;
+    const lines = LS.map((l, i) => mline(el, l.text, X0, y + i * 92, "title", "font-size:64px"));
+    const TA = at(TO, D + .3), TP = at(PA, TA + 2.2), TS = at(SO, TP + 2.4), TL = LS.map((l, i) => at(l, TS + 3 + i * .6));
+    const last = Math.max(...dots.filter(o => !o.pass).map(o => o.col), 0);
+    return { up(u) {
+      if (head) head.show(QUICK(P(u, D, .6)));
+      [LA.l, LA.n].forEach(e => e.style.opacity = QUICK(P(u, TA - .2, .4))); LA.n.textContent = fmtN(TO.value * QUICK(P(u, TA + .2, 1.2)));
+      [LP.l, LP.n].forEach(e => e.style.opacity = QUICK(P(u, TP - .2, .4))); LP.n.textContent = fmtN(PA.value * QUICK(P(u, TP, .9)));
+      dots.forEach(o => { const r = Math.floor(o.i / COLS), c = o.i % COLS, ap = QUICK(P(u, TA + .2 + (r + c) * .035, .4));
+        const red = o.pass ? QUICK(P(u, TP + o.turn * .018, .3)) : 0;
+        const m = o.pass ? MOVE(P(u, TS + o.col * .04, 1.0)) : MOVE(P(u, TS + .45 + o.col * .035, .95));
+        const x = lerp(o.a[0], o.b[0], m), yy = lerp(o.a[1], o.b[1], m), sq = 1 - .18 * Math.sin(Math.PI * m);
+        o.e.style.transform = `translate(${x}px,${yy}px) scale(${ap * sq})`; o.e.style.opacity = ap;
+        o.e.style.background = red > 0 ? `rgb(${Math.round(lerp(201, 232, red))},${Math.round(lerp(204, 70, red))},${Math.round(lerp(209, 42, red))})` : "#C9CCD1"; });
+      const tb = TS + 1.45 + last * .035;
+      const k1 = MOVE(P(u, tb, .5)), k2 = MOVE(P(u, tb + .15, .5)); brA.style.transform = `scaleX(${k1})`; brB.style.transform = `scaleX(${k2})`;
+      la.show(QUICK(P(u, tb + .45, .5))); lb.show(QUICK(P(u, tb + .6, .5))); if (note) note.show(QUICK(P(u, TA + 1.3, .5)));
+      lines.forEach((l, i) => l.show(REVEAL(P(u, TL[i], .8))));
+    }, cur: [[sc._D, 900, 1560]] };
+  },
+
+  // ④ 时间轴平移：中间一根固定的“现在”线，时间轴平移到讲到的日期；期间边走边拉满色条；上方说明逐条替换，下方清单逐条累积；recap 时缩小看全程
+  // { type: "schedule", title, from: "2026-06-01", to: "2027-02-28", events: [{ from, to, date, title, note, red, b }], recap: { title, sub, b }, source }
+  // 注意：收尾字段叫 recap，不能叫 end（end 是 build.js 写入的场景结束时间）
+  schedule(sc, el) {
+    const D = sc._E, EV = sc.events, n = EV.length, d00 = day(EV[0].from), dd = s => day(s) - d00, TY = 820, PXD = sc.pxDay || 13;
+    const T = []; EV.forEach((v, i) => { T[i] = Math.max(at(v, i ? T[i - 1] + 2 : D + .8), i ? T[i - 1] + 1.2 : 0); });
+    const RC = sc.recap, ET = RC ? at(RC, T[n - 1] + 2) : 1e9, F0 = day(sc.from || EV[0].from) - d00, F1 = day(sc.to || EV[n - 1].to || EV[n - 1].from) - d00;
+    // 镜头关键帧：讲到某件事时用 0.8 秒移过去；期间（from–to）再边走边拉满
+    const CK = [[0, dd(EV[0].from) - 26]]; let f = CK[0][1];
+    EV.forEach((v, i) => { const a = dd(v.from), b = v.to ? dd(v.to) : a, nx = i + 1 < n ? T[i + 1] : ET;
+      if (Math.abs(a - f) > .5) CK.push([T[i], f], [T[i] + .8, a, 1]); f = a;
+      if (b > a) { const st = Math.max(T[i] + .9, CK[CK.length - 1][0]), du = clamp(nx - st - .5, .6, 1.4); CK.push([st, a], [st + du, b, 0]); f = b; } });
+    const focusAt = u => { let x = CK[0][1]; for (let i = 1; i < CK.length; i++) { const [t1, v, mv] = CK[i], [t0, v0] = CK[i - 1]; if (u >= t0) x = u >= t1 ? v : lerp(v0, v, (mv ? MOVE : (k => k))(P(u, t0, Math.max(1e-6, t1 - t0)))); } return x; };
+    const title = sc.title ? mline(el, sc.title, 70, Z0 + 60, "", "font:800 46px var(--sans)") : null;
+    const tr = mk(el, `<div style="left:0;top:0;width:${SW}px;height:${SH}px;overflow:hidden"></div>`);
+    mk(tr, `<div style="position:absolute;left:0;top:${TY}px;width:${SW}px;height:2px;background:#D8D8D4"></div>`);
+    const months = []; for (let y_ = +sc.from?.slice(0, 4) || +EV[0].from.slice(0, 4), m = +(sc.from || EV[0].from).slice(5, 7), first = true; ; m++) {
+      if (m > 12) { m = 1; y_++; } const s = `${y_}-${String(m).padStart(2, "0")}-01`, x = day(s) - d00; if (x > F1 + 31) break;
+      const lbl = m === 1 && !first ? `${y_}年1月` : `${m}月`; first = false;
+      months.push({ x, tk: mk(tr, `<div style="position:absolute;top:${TY - 12}px;width:2px;height:26px;background:#B4B4BA"></div>`), lb: mk(tr, `<div style="position:absolute;top:${TY + 26}px;font:700 28px var(--sans);color:var(--mid);white-space:nowrap;transform:translateX(-50%)">${lbl}</div>`) }); }
+    const marks = EV.map(v => mk(tr, `<div style="position:absolute;top:${TY - 7}px;height:14px;border-radius:7px;background:#B4B4BA;opacity:0;${v.red ? "z-index:3" : ""}"></div>`));
+    const ph = mk(el, `<div style="left:${CX - 1.5}px;top:${TY - 210}px;width:3px;height:250px;background:var(--ink);transform-origin:50% 100%;transform:scaleY(0)"></div>`);
+    const phd = mk(el, `<div style="left:${CX - 9}px;top:${TY - 9}px;width:18px;height:18px;border-radius:50%;background:var(--ink);opacity:0"></div>`);
+    const cards = EV.map(v => ({ d: mline(el, v.date, 70, 340, "", `font:800 76px var(--num), var(--sans);${v.red ? "color:var(--accent)" : ""}`),
+      t: mline(el, v.title, 70, 446, "", "font:800 50px var(--sans)"), n: v.note ? mline(el, v.note, 70, 522, "", "font:600 32px var(--sans);color:#3B3B40") : null }));
+    [...cards.map(c => c.d.w), ...cards.map(c => c.t.w)].forEach(w => fit(w, 940));
+    const fin = RC ? { d: mline(el, RC.title, 70, 340, "", "font:800 76px var(--sans)"), t: RC.sub ? mline(el, RC.sub, 70, 446, "", "font:700 40px var(--sans);color:#3B3B40") : null } : null;
+    const RH = n > 6 ? 80 : 92, LY = 1000;
+    const rows = EV.map((v, i) => mk(el, `<div class="mm" style="left:70px;width:940px;top:${LY + i * RH}px;height:${RH}px;display:flex;align-items:center;border-top:1.5px solid #E2E2DE;font:600 32px var(--sans);opacity:0">
+      <i style="width:14px;height:14px;border-radius:50%;background:${v.red ? "var(--accent)" : "var(--ink)"};margin-right:22px;flex:none;display:block"></i>
+      <b style="width:330px;font-weight:700;color:${v.red ? "var(--accent)" : "#3B3B40"}">${v.date}</b><span style="flex:1">${v.title}</span></div>`));
+    const src = sc.source ? mline(el, sc.source, 70, LY + n * RH + 26, "", "font:500 24px var(--sans);color:var(--mid)") : null;
+    const ZPX = 920 / (F1 - F0 + 12), ZC = (F0 + F1) / 2;
+    const curIdx = u => { let c = -1; T.forEach((x, i) => { if (u >= x - .05) c = i; }); return c; };
+    return { up(u) {
+      if (title) title.show(QUICK(P(u, D, .6)));
+      const z = MOVE(P(u, ET, 1.1)), fc = focusAt(u), px = lerp(PXD, ZPX, z), c = lerp(fc, ZC, z), X = v => CX + (v - c) * px, ci = curIdx(u);
+      tr.style.opacity = QUICK(P(u, D + .1, .6));
+      months.forEach(m => { const x = X(m.x); m.tk.style.left = `${x - 1}px`; m.lb.style.left = `${x}px`; m.lb.style.opacity = z > .5 && (m.x < F0 - 3 || x > SW - 30) ? 0 : 1; });
+      EV.forEach((v, i) => { const a = dd(v.from), b = v.to ? dd(v.to) : a, fill = b > a ? clamp((fc - a) / (b - a)) : 1, x0 = X(a), x1 = X(a + (b - a) * (z > 0 ? 1 : fill));
+        Object.assign(marks[i].style, { left: `${x0 - 7}px`, width: `${Math.max(14, x1 - x0 + 14)}px`, opacity: QUICK(P(u, T[i] - .25, .35)),
+          background: v.red ? "var(--accent)" : z > .3 || i === ci ? "var(--ink)" : "#B4B4BA" }); });
+      ph.style.transform = `scaleY(${QUICK(P(u, D + .3, .5)) * (1 - z)})`; phd.style.opacity = QUICK(P(u, D + .3, .3)) * (1 - z);
+      EV.forEach((v, i) => { const nx = i + 1 < n ? T[i + 1] : ET, ko = LEAVE(P(u, nx + .2, .3)), C = cards[i];
+        [C.d, C.t, C.n].forEach((L, j) => { if (L) L.show(REVEAL(P(u, T[i] + .5 + j * .08, .7)), ko); });
+        const kr = QUICK(P(u, T[i] + .7, .45)); rows[i].style.opacity = kr * (i === ci || z > 0 ? 1 : .45); rows[i].style.transform = `translateY(${(1 - kr) * 16}px)`; });
+      if (fin) { fin.d.show(REVEAL(P(u, ET + .5, .8))); if (fin.t) fin.t.show(REVEAL(P(u, ET + .65, .8))); }
+      if (src) src.show(QUICK(P(u, T[0] + 1.2, .5)));
+    }, cur: [[sc._D, 900, 1560]] };
+  },
+
+  // ⑤ 对比手风琴：左右两栏，一次只展开一行（结论 + 细节），讲完收起；最后剩一张完整的对照表
+  // { type: "compare", title, sub, cols: ["私费留学生入试", "共通考试利用"], rows: [{ name, l: ["结论", "细节"], r: ["结论", "细节"], b }], close: { b }, foot, source }
+  compare(sc, el) {
+    const D = sc._E, RW = sc.rows, n = RW.length, HC = 140, HE = 276, Y0 = Z0 + 400;
+    const h1 = mline(el, sc.title, 70, Z0 + 56, "title", "font-size:66px"); fit(h1.w, 940);
+    const h2 = sc.sub ? mline(el, sc.sub, 70, Z0 + 162, "", "font:700 40px var(--sans);color:var(--mid)") : null;
+    const [cl, cr] = (sc.cols || ["", ""]).map((c, i) => mline(el, c, i ? 568 : 98, Z0 + 300, "", "font:800 34px var(--sans)"));
+    const T = []; RW.forEach((r, i) => { T[i] = Math.max(at(r, i ? T[i - 1] + 2.5 : D + 1), i ? T[i - 1] + 1.6 : 0); });
+    const END = sc.close ? at(sc.close, T[n - 1] + 2.4) : 1e9;
+    const rows = RW.map(r => { const w = mk(el, `<div class="mm" style="left:70px;width:940px;top:0;height:${HC}px;overflow:hidden;border-top:1.5px solid #E2E2DE;opacity:0">
+        <div class="bg" style="position:absolute;inset:0;background:#fff;border-radius:16px;opacity:0;box-shadow:0 18px 48px rgba(20,20,30,.08)"></div>
+        <div class="br" style="position:absolute;left:0;top:18px;bottom:18px;width:6px;border-radius:3px;background:var(--ink);transform-origin:50% 0;transform:scaleY(0)"></div>
+        <div style="position:absolute;left:478px;top:66px;bottom:22px;width:1.5px;background:#E2E2DE"></div>
+        <div style="position:absolute;left:28px;top:22px;font:700 28px var(--sans);color:var(--mid);white-space:nowrap;letter-spacing:1px">${r.name}</div>
+        <div class="sh" style="position:absolute;left:28px;top:62px;font:800 44px var(--sans);white-space:nowrap">${r.l[0]}</div><div class="sh" style="position:absolute;left:498px;top:62px;font:800 44px var(--sans);white-space:nowrap">${r.r[0]}</div>
+        <div class="dt" style="position:absolute;left:28px;top:140px;width:420px;white-space:normal;font:500 30px var(--sans);line-height:1.42;color:#3B3B40">${r.l[1] || ""}</div><div class="dt" style="position:absolute;left:498px;top:140px;width:420px;white-space:normal;font:500 30px var(--sans);line-height:1.42;color:#3B3B40">${r.r[1] || ""}</div></div>`);
+      const sh = [...w.querySelectorAll(".sh")]; sh.forEach(e => fit(e, 430, 26));
+      return { w, bg: w.querySelector(".bg"), br: w.querySelector(".br"), sh, dt: [...w.querySelectorAll(".dt")] }; });
+    const foot = sc.foot ? mline(el, sc.foot, 70, Y0 + (n - 1) * HC + HE + 40, "", "font:600 28px var(--sans);color:#3B3B40") : null;
+    const src = sc.source ? mline(el, sc.source, 70, Y0 + (n - 1) * HC + HE + 90, "", "font:500 22px var(--sans);color:var(--mid)") : null;
+    const ex = (u, i) => REVEAL(P(u, T[i], .75)) * (1 - MOVE(P(u, (i + 1 < n ? T[i + 1] : END) - .1, .6)));
+    const topOf = (u, i) => { let y = Y0; for (let j = 0; j < i; j++) if (QUICK(P(u, T[j] - .2, .45)) > 0) y += lerp(HC, HE, ex(u, j)); return y; };
+    const cur = [[sc._D, 900, 1560]], ripple = [];
+    RW.forEach((_, i) => { const y = topOf(T[i] + .3, i); cur.push([T[i] - .05, 960, y + 50], [T[i] + .5, 960, y + 50]); ripple.push(T[i]); });
+    cur.push([END + .6, 900, 1560]);
+    return { up(u) {
+      h1.show(REVEAL(P(u, D, .8))); if (h2) h2.show(QUICK(P(u, D + .35, .6))); cl.show(QUICK(P(u, D + .6, .5))); cr.show(QUICK(P(u, D + .7, .5)));
+      let y = Y0;
+      rows.forEach((r, i) => { const e = ex(u, i), ap = QUICK(P(u, T[i] - .2, .45)), h = lerp(HC, HE, e);
+        Object.assign(r.w.style, { top: `${y}px`, height: `${h}px`, opacity: ap, transform: `translateY(${(1 - ap) * 18}px)`, borderTopColor: e > .05 ? "transparent" : "" });
+        r.bg.style.opacity = e; r.br.style.transform = `scaleY(${e})`;
+        r.sh.forEach((s, j) => { const k = QUICK(P(u, T[i] + .1 + j * .3, .5)); s.style.opacity = k; s.style.transform = `translateX(${(1 - k) * (j ? 26 : -26)}px)`; });
+        r.dt.forEach((s, j) => { const k = QUICK(P(u, T[i] + .55 + j * .2, .5)); s.style.opacity = k * e; s.style.transform = `translateY(${(1 - k) * 10}px)`; });
+        if (ap > 0) y += h; });
+      if (foot) foot.show(QUICK(P(u, END + .3, .6))); if (src) src.show(QUICK(P(u, END + .45, .6)));
+    }, cur, ripple };
+  },
+
+  // ⑥ 聚光对照翻译：日文原文上开一个聚光框，框在几处之间平滑移动并变形；光标拖出荧光笔；下方卡片给出原文截图 + 中文翻译
+  // { type: "bilingual", img, source, tag, items: [{ box: [x, y, w, h], zh: ["第一行", "第二行"], b }], note }
+  bilingual(sc, el) {
+    const D = sc._E, IT = sc.items, maxZ = Math.max(...IT.map(x => x.zh.length)), CHh = 252 + maxZ * 70 + 40, NH = sc.note === false ? 0 : 56;
+    const im = IMGS[sc.img], hd = sc.source ? 66 : 14, avail = Z1 - Z0 - 10 - CHh - 30 - NH;
+    const d = docCard(el, sc.img, 0, 1000, sc.source, sc.tag, avail);
+    const top = Z0 + 5 + Math.max(0, (Z1 - Z0 - 10 - d.H - 30 - CHh - NH) / 2); d.c.style.top = `${top}px`;
+    const Yi = v => top + hd + v * d.s, Xi = d.X;
+    const win = mk(el, `<div style="left:${Xi(0)}px;top:${Yi(0)}px;width:${d.iw}px;height:${d.ih}px;overflow:hidden;opacity:0"></div>`);
+    const hole = mk(win, `<div style="position:absolute;border-radius:8px;box-shadow:0 0 0 3000px rgba(242,242,239,.80)"></div>`);
+    const hl = mk(hole, `<div style="position:absolute;inset:0;background:rgba(232,70,42,.13);border-left:5px solid var(--accent);border-radius:8px;transform-origin:0 50%;transform:scaleX(0)"></div>`);
+    const CY_ = top + d.H + 30, card = mk(el, `<div class="cw mm" style="left:${CX - 500}px;top:${CY_}px;width:1000px;height:0;overflow:hidden"></div>`);
+    const t1 = mk(card, `<div style="position:absolute;left:40px;top:30px;font:700 24px var(--sans);color:var(--mid);letter-spacing:2px">原文</div>`);
+    const t2 = mk(card, `<div style="position:absolute;left:40px;top:210px;font:700 24px var(--sans);color:var(--mid);letter-spacing:2px">中文</div>`);
+    const parts = IT.map(it => { const [x, y, w, h] = it.box, k = Math.min(1, 920 / w, 120 / h);
+      const crop = mk(card, `<div style="position:absolute;left:40px;top:72px;width:${w * k}px;height:${h * k}px;overflow:hidden;border-radius:6px;opacity:0"><img src="${sc.img}" style="position:absolute;width:${im.naturalWidth * k}px;left:${-x * k}px;top:${-y * k}px"></div>`);
+      const zl = it.zh.map((z, j) => { const L = mline(card, z, 40, 252 + j * 70, "", "font:800 52px var(--sans)"); L.w.style.position = "absolute"; fit(L.w, 920); return L; });
+      return { crop, zl }; });
+    const note = sc.note === false ? null : mline(el, sc.note || "＊ 截图为官方原文；中文为我们的翻译，以原文为准", CX - 500, CY_ + CHh + 22, "", "font:500 24px var(--sans);color:var(--mid)");
+    const T = []; IT.forEach((x, i) => { T[i] = Math.max(at(x, i ? T[i - 1] + 3.5 : D + 1.2), i ? T[i - 1] + 2 : 0); });
+    const B = IT.map(x => x.box.map(v => v * d.s));
+    const cur = [[sc._D, 900, 1560]], press = [];
+    IT.forEach((x, i) => { const b = B[i], y = Yi(0) + b[1] + b[3] / 2; cur.push([T[i] - .05, Xi(0) + b[0] + 8, y], [T[i] + .55, Xi(0) + b[0] + b[2] - 8, y], [T[i] + .8, Xi(0) + b[0] + b[2] - 8, y]); press.push([T[i], T[i] + .55]); });
+    return { up(u) {
+      const dk = REVEAL(P(u, D, .9)); d.c.style.opacity = dk; d.c.style.transform = `translateY(${(1 - dk) * 40}px)`; win.style.transform = d.c.style.transform;
+      win.style.opacity = QUICK(P(u, T[0] - .6, .5));
+      let bx = B[0]; for (let i = 1; i < B.length; i++) { const m = MOVE(P(u, T[i] - .8, .75)); bx = bx.map((v, j) => lerp(v, B[i][j], m)); }
+      Object.assign(hole.style, { left: `${bx[0]}px`, top: `${bx[1]}px`, width: `${bx[2]}px`, height: `${bx[3]}px` });
+      let c = 0; T.forEach((x, i) => { if (u >= x - .8) c = i; });
+      hl.style.transform = `scaleX(${eio(P(u, T[c], .55))})`; hl.style.opacity = c + 1 < T.length ? 1 - QUICK(P(u, T[c + 1] - .95, .2)) : 1;
+      const op = REVEAL(P(u, T[0] + .2, .8)); card.style.height = `${op * CHh}px`; card.style.opacity = op > 0 ? 1 : 0; t1.style.opacity = t2.style.opacity = QUICK(P(u, T[0] + .5, .4));
+      parts.forEach((p, i) => { const tin = T[i] + (i ? .3 : .5), kout = i + 1 < T.length ? LEAVE(P(u, T[i + 1] - .4, .3)) : 0, kin = REVEAL(P(u, tin, .7));
+        p.crop.style.opacity = kin * (1 - kout); p.crop.style.transform = `translateY(${(1 - kin) * 16 - kout * 16}px)`;
+        p.zl.forEach((L, j) => L.show(REVEAL(P(u, tin + .25 + j * .1, .7)), kout)); });
+      if (note) note.show(QUICK(P(u, T[0] + 1.4, .5)));
+    }, cur, press };
+  },
+});
+
+
+function cardIn(card, u, t0) {
+  const p = P(u, t0, 1.3), sp = spring(p), a = eo(p);
+  card.style.opacity = p > 0 ? clamp(p * 3) : 0;
+  card.style.transform = `perspective(1800px) translateY(${60 * (1 - a)}px) rotateX(${12 * (1 - sp)}deg) rotateY(${16 * (1 - sp)}deg) rotateZ(${-1.5 * (1 - sp)}deg)`;
+  card.style.filter = p < 1 ? `blur(${7 * (1 - a)}px)` : "none";
+}
+// ———————————— 场景摆位、镜头、光标 ————————————
+let cx0 = 0, cy0 = 0;
+SCN.forEach((sc, i) => {
+  sc._dark = sc.dark ?? (sc.type === "hero" || sc.type === "end" || sc.type === "campus");
+  if (i) { if (sc.go === "down") cy0 += 2300; else if (sc.go === "up") cy0 -= 2300; else cx0 += 1500; }
+  sc._c = [cx0, cy0];
+  sc._D = i === 0 ? 0 : (sc.whip || sc._dark !== SCN[i - 1]._dark) ? .45 : .8;
+  sc._E = Math.max(0, sc._D - .3);   // 入场比镜头到位早 0.3 秒，落地时正好赶上镜头
+});
+const CAM = [[0, ...SCN[0]._c]], DK = [[0, SCN[0]._dark ? 1 : 0]], CA = [[0, SCN[0]._dark ? 0 : 1]];
+SCN.forEach((sc, i) => { if (!i) return; const pv = SCN[i - 1];
+  CAM.push([sc.start, ...pv._c], [sc.start + sc._D, ...sc._c]);
+  DK.push([sc.start, pv._dark ? 1 : 0], [sc.start + sc._D, sc._dark ? 1 : 0]);
+  CA.push([sc.start, pv._dark ? 0 : 1], [sc.start + sc._D, sc._dark ? 0 : 1]); });
+function keyAt(keys, t, ease = eio) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) { const a = keys[i], b = keys[i + 1];
+    if (t <= b[0]) { const p = ease(P(t, a[0], b[0] - a[0])); return a.slice(1).map((v, j) => lerp(v, b[j + 1], p)); } }
+  return keys[keys.length - 1].slice(1);
+}
+const cam = t => keyAt(CAM, t), dark = t => keyAt(DK, t)[0], curAlpha = t => keyAt(CA, t)[0];
+const toWorld = (sc, x, y) => { const [mx, my] = sc._map ? sc._map(x, y) : [x, y]; return [sc._c[0] - CX + mx, sc._c[1] - CY + my]; };
+let CUR = [], FOLLOW = [], PRESS = [], RIP = [];
+function cursorAt(t) {
+  const f = FOLLOW.find(f => t >= f.a && t <= f.b); if (f) return f.fn(t);
+  if (!CUR.length) return [0, 0];
+  if (t <= CUR[0][0]) return CUR[0].slice(1);
+  for (let i = 0; i < CUR.length - 1; i++) { const a = CUR[i], b = CUR[i + 1];
+    if (t <= b[0]) { const mv = Math.min(b[0] - a[0], 1.0), p = eio(P(t, b[0] - mv, mv)), dx = b[1] - a[1], dy = b[2] - a[2];   // 只在到点前 1 秒内移动
+      const drag = PRESS.some(([s, e]) => a[0] >= s - 1e-6 && b[0] <= e + 1e-6), bow = drag ? 0 : Math.sin(Math.PI * p) * .12;
+      return [lerp(a[1], b[1], p) - dy * bow, lerp(a[2], b[2], p) + dx * bow]; } }
+  return CUR[CUR.length - 1].slice(1);
+}
+function curLocal(sc, t) { const [wx, wy] = cursorAt(t); return [wx - sc._c[0] + CX, wy - sc._c[1] + CY]; }
+
+// ———————————— 背景 ————————————
+const cv = $("#bg"), g = cv.getContext("2d");
+function drawBg(t, cx, cy, cs, ca) {
+  const dk = dark(t), mix = (a, b) => a.map((v, i) => Math.round(lerp(v, b[i], dk)));
+  g.fillStyle = `rgb(${mix([242, 242, 239], [11, 10, 14])})`; g.fillRect(0, 0, SW, SH);
+  if (dk > 0) {
+    const gr = g.createRadialGradient(CX, 1460, 0, CX, 1460, 1000);
+    gr.addColorStop(0, `rgba(${ACC_RGB},${.34 * dk})`); gr.addColorStop(1, `rgba(${ACC_RGB},0)`); g.fillStyle = gr; g.fillRect(0, 0, SW, SH);
+    g.lineWidth = 1.2;
+    for (let i = -20; i <= 20; i++) { const xb = CX + i * 120; g.strokeStyle = `rgba(${ACC_RGB},${.2 * dk})`; g.beginPath(); g.moveTo(CX + (xb - CX) * .2, 1240); g.lineTo(xb, SH); g.stroke(); }
+    const ph = (t * .35) % 1;
+    for (let k = 0; k < 16; k++) { const y = 1140 + 780 / (1 + (k + 1 - ph) * .55); if (y < 1242) continue;
+      g.strokeStyle = `rgba(${ACC_RGB},${.22 * dk * clamp((y - 1240) / 160)})`; g.beginPath(); g.moveTo(0, y); g.lineTo(SW, y); g.stroke(); }
+  }
+  const sp = 26, ox = ((CX - cx) % sp + sp) % sp, oy = ((CY - cy) % sp + sp) % sp, base = mix([207, 207, 202], [40, 38, 48]);
+  for (let x = ox; x < SW; x += sp) for (let y = oy; y < SH; y += sp) {
+    const h = ca * Math.pow(clamp(1 - Math.hypot(x - cs[0], y - cs[1]) / 150), 1.6);
+    g.fillStyle = h > .01 ? `rgb(${ACC_RGB.map((v, i) => Math.round(lerp(base[i], v, clamp(h * 1.3))))})` : `rgb(${base})`;
+    g.beginPath(); g.arc(x, y, 1.35 + 1.9 * h, 0, 6.2832); g.fill();
+  }
+}
+
+// ———————————— 每帧渲染 ————————————
+const world = $("#world"), fx = $("#fx"), cursor = $("#cursor"), mbg = $("#mbg");
+function render(t) {
+  const [cx, cy] = cam(t), dk = dark(t);
+  world.style.transform = `translate(${CX - cx}px, ${CY - cy}px)`;
+  const [px, py] = cam(t - 1 / 120), [nx, ny] = cam(t + 1 / 120), bx = Math.min(42, Math.abs((nx - px) * 60) / 180), by = Math.min(42, Math.abs((ny - py) * 60) / 180);
+  mbg.setAttribute("stdDeviation", `${bx.toFixed(2)} ${by.toFixed(2)}`); world.style.filter = bx + by > .4 ? "url(#mb)" : "none";
+
+  const [wx, wy] = cursorAt(t), cs = [wx - cx + CX, wy - cy + CY], ca = curAlpha(t);
+  const pr = PRESS.reduce((m, [a, b]) => Math.max(m, Math.min(P(t, a - .08, .08), 1 - P(t, b, .1))), 0);
+  cursor.style.opacity = ca; cursor.style.transform = `translate(${cs[0] - 6}px, ${cs[1] - 4}px) scale(${1 - .14 * pr})`;
+  cursor.style.filter = bx + by > .4 ? `blur(${Math.min(6, (bx + by) / 4)}px)` : "drop-shadow(0 4px 6px rgba(0,0,0,.25))";
+  fx.innerHTML = "";
+  RIP.forEach(c => { const u = t - c; if (u < 0 || u > .55) return; const [rx, ry] = cursorAt(c), r = document.createElement("div"); r.className = "ripple";
+    r.style.left = rx - cx + CX + "px"; r.style.top = ry - cy + CY + "px"; r.style.transform = `scale(${.15 + 1.25 * eo(u / .55)})`; r.style.opacity = 1 - u / .55; fx.appendChild(r); });
+  drawBg(t, cx, cy, cs, ca);
+
+  // HUD：右上章节胶囊（场景写了 chip 才显示）、字幕、水印
+  const cur = SCN.filter(s => t >= s.start).pop() || SCN[0], chip = $("#chip");
+  chip.style.background = dk > .5 ? "rgba(255,255,255,.10)" : "#151517";
+  if (cur.chip) { if ($("#chipT").textContent !== cur.chip) $("#chipT").textContent = cur.chip; const cu = t - cur.start - cur._D; chip.style.opacity = clamp(cu / .3); }
+  else chip.style.opacity = 0;
+  const sub = V.subs.find(s => t >= s.start && t < s.end);
+  $("#sub").textContent = sub ? sub.text : ""; $("#sub").style.color = dk > .5 ? "#fff" : "var(--ink)";
+  $("#brand").style.color = dk > .5 ? "#fff" : "var(--ink)";
+  // subNote：字幕上方常驻一行小字（出处 / 提醒），场景内一直显示（2026-11-10 补：竖屏引擎此前未实现）
+  const sn = $("#subnote"); if ((cur.subNote || "") !== sn.textContent) sn.textContent = cur.subNote || ""; sn.style.opacity = cur.subNote ? clamp((t - cur.start - (cur._D || 0)) / .3) : 0;
+
+  SCN.forEach(sc => { if (t < sc.start - 1 || t > sc.end + 1.5) { sc._el.style.visibility = "hidden"; return; } sc._el.style.visibility = "visible"; sc._r.up(t - sc.start); });
+}
+
+window.ready = (async () => {
+  await document.fonts.ready;
+  const srcs = [...new Set(SCN.flatMap(s => [s.img, s.card && s.card.img, ...(s.photos || []).map(p => p.img)]).filter(Boolean))];
+  await Promise.all(srcs.map(s => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = s; IMGS[s] = i; })));
+  SCN.forEach(sc => {
+    const el = mk(world, `<div class="scene"></div>`); el.style.left = sc._c[0] - CX + "px"; el.style.top = sc._c[1] - CY + "px"; sc._el = el;
+    if (!BUILD[sc.type]) throw new Error("流动动效没有这种场景类型：" + sc.type);
+    sc._r = BUILD[sc.type](sc, el);
+  });
+  SCN.forEach(sc => { const r = sc._r, W = (x, y) => toWorld(sc, x, y);
+    (r.cur || []).forEach(([u, x, y]) => CUR.push([sc.start + u, ...W(x, y)]));
+    (r.follow || []).forEach(f => FOLLOW.push({ a: sc.start + f.a, b: sc.start + f.b, fn: tt => W(...f.fn(tt - sc.start)) }));
+    (r.press || []).forEach(([a, b]) => PRESS.push([sc.start + a, sc.start + b]));
+    (r.ripple || []).forEach(u => RIP.push(sc.start + u)); });
+  CUR.sort((a, b) => a[0] - b[0]);
+  render(0);
+})();
+window.seek = render;
+if (!Q.has("render")) { const t0 = performance.now(); window.ready.then(() => (function loop() { render(((performance.now() - t0) / 1000) % V.total); requestAnimationFrame(loop); })()); }
+</script>
+</body>
+</html>

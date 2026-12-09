@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>曼波讲解视频 · 流动动效</title>
+<!--
+  旅人教育旧版流动动效（1920 × 1080）。从同目录 scenes.js 读取分镜。
+  页面自动播放。网址加上 ?render=1 后可以用 window.seek(t) 按秒定位。
+  场景字段见 ../../references/旧版流动动效.md。
+-->
+<style>
+  :root {
+    --bg: #F2F2EF; --ink: #141416; --mid: #6B6B70; --soft: #9A9AA0; --accent: #E8462A; --accent-d: #B8321C; --accent-l: #F27A62;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    --num: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    --title: "Source Han Serif SC VF", "Source Han Serif SC", "Songti SC", "STSong", serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  #bg { position: absolute; inset: 0; }
+  #world { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  #fx, #hud { position: absolute; inset: 0; pointer-events: none; }
+  .scene { position: absolute; width: 1920px; height: 1080px; }
+  .scene > *, .pw > * { position: absolute; }
+  .pw { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .abs { position: absolute; }
+
+  .title { font-family: var(--title); font-weight: 900; letter-spacing: 2px; line-height: 1.15; white-space: nowrap; }
+  .ch { display: inline-block; white-space: pre; }
+  .em { color: var(--accent); }
+
+  .cw { background: #fff; border-radius: 18px; border: 1px solid rgba(0,0,0,.05); box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 18px 48px rgba(20,20,30,.10); }
+  .cd { background: #1B1B1F; color: #fff; border-radius: 18px; box-shadow: 0 18px 48px rgba(0,0,0,.20); }
+  .pill { display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 26px; border-radius: 999px;
+          background: #151517; color: #fff; font: 600 26px var(--sans); white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.12); }
+  .pill.acc { background: var(--accent); box-shadow: 0 10px 28px rgba(232,70,42,.30); }
+  .pill.sm { height: 44px; font-size: 22px; padding: 0 20px; }
+  .pill.ghost { background: transparent; border: 2px dashed #A8A8AE; color: #A8A8AE; box-shadow: none; font-size: 30px; }
+  svg.lines { left: 0; top: 0; overflow: visible; }
+
+  .src { overflow: hidden; border-radius: 16px; }
+  .src .hd { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid #ECECE8; background: #FAFAF8; }
+  .src .hd i { width: 10px; height: 10px; border-radius: 50%; background: #2E7D5B; flex: none; }
+  .src .hd b { font: 600 19px var(--sans); color: #3A3A3E; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src .hd em { font: 600 16px var(--sans); font-style: normal; color: var(--mid); background: #EEEEEA; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+  .src .im { position: absolute; left: 14px; overflow: hidden; border-radius: 6px; }
+  .src .im img { display: block; }
+  .sel { position: absolute; border: 3px solid var(--accent); background: rgba(232,70,42,.08); border-radius: 6px; opacity: 0; }
+
+  .odo { display: inline-flex; font-family: var(--num); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .odc { display: inline-block; height: 1em; overflow: hidden; }
+  .ods { display: block; }
+  .ods b { display: block; height: 1em; font-weight: inherit; }
+
+  #cursor { position: absolute; left: 0; top: 0; width: 46px; height: 46px; transform-origin: 6px 4px; }
+  .ripple { position: absolute; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; border: 3px solid var(--accent); }
+  #chip { position: absolute; right: 64px; top: 52px; height: 52px; padding: 0 24px 0 20px; border-radius: 999px; display: flex; align-items: center; gap: 12px;
+          font: 600 24px var(--sans); color: #fff; opacity: 0; }
+  #chip i { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); }
+  #sub { position: absolute; left: 0; right: 0; bottom: 46px; text-align: center; font: 500 38px var(--sans); letter-spacing: 1px; }
+  #brand { position: absolute; right: 64px; bottom: 50px; font: 600 15px var(--num); letter-spacing: 7px; opacity: .55; }
+</style>
+</head>
+<body>
+<div id="root">
+  <canvas id="bg" width="1920" height="1080"></canvas>
+  <div id="world"></div>
+  <div id="fx"></div>
+  <svg id="cursor" viewBox="0 0 46 46"><path d="M6 4 L6 36 L14.5 28.2 L20.2 41 L26 38.4 L20.4 25.8 L32 25.6 Z" fill="#141416" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>
+  <div id="hud"><div id="chip"><i></i><span id="chipT"></span></div><div id="sub"></div><div id="brand">TABITO KYOIKU</div></div>
+  <svg width="0" height="0" style="position:absolute"><filter id="mb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur id="mbg" stdDeviation="0 0"/></filter></svg>
+</div>
+<script src="scenes.js"></script>
+<script>
+const V = window.VIDEO, SCN = V.scenes, Q = new URLSearchParams(location.search);
+const ACC_RGB = [232, 70, 42];
+
+// ———————————— 工具 ————————————
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const P = (t, a, d) => clamp((t - a) / d);
+const eo = p => p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+const eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const spring = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - Math.exp(-6.5 * p) * Math.cos(8.5 * p);
+const $ = s => document.querySelector(s);
+const at = (x, def) => x && x.t !== undefined ? x.t : def;
+const mk = (parent, html) => { parent.insertAdjacentHTML("beforeend", html.trim()); return parent.lastElementChild; };
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+// 反解 eio：笔头走到 x 的时刻
+const invEio = p => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; eio(m) < p ? lo = m : hi = m; } return lo; };
+
+function enter(e, t, t0, o = {}) {
+  const { dur = .7, dy = 16, dx = 0, s = .95, blur = 10, base = "" } = o;
+  const p = P(t, t0, dur), a = eo(p), sp = spring(p);
+  e.style.opacity = p <= 0 ? 0 : clamp(p * 2.4) * (o.op ?? 1);
+  e.style.transform = `${base} translate(${dx * (1 - a)}px, ${dy * (1 - a)}px) scale(${s + (1 - s) * sp})`;
+  e.style.filter = blur && p < 1 ? `blur(${(blur * (1 - a)).toFixed(2)}px)` : "none";
+  return p;
+}
+// 逐字模糊浮现：<em> 里的关键词最后出现、染强调色
+function splitChars(e) {
+  const parts = []; e.innerHTML.split(/(<em>.*?<\/em>)/).forEach(s => {
+    if (!s) return; const em = s.startsWith("<em>"); [...s.replace(/<\/?em>/g, "")].forEach(c => parts.push({ c, em })); });
+  e.innerHTML = ""; let n = 0, k = 0; const plain = parts.filter(x => !x.em).length;
+  e._ch = parts.map(x => { const s = document.createElement("span"); s.className = "ch" + (x.em ? " em" : ""); s.textContent = x.c; e.appendChild(s);
+    return { s, o: x.em ? plain + (k++) + 2 : n++ }; });
+}
+function charsIn(e, t, t0, step = .045) {
+  e._ch.forEach(({ s, o }) => { const p = P(t, t0 + o * step, .55), a = eo(p);
+    s.style.opacity = a; s.style.filter = p < 1 ? `blur(${(10 * (1 - a)).toFixed(2)}px)` : "none"; s.style.transform = `translateX(${12 * (1 - a)}px)`; });
+}
+// 文字太宽就缩小字号（标题、卡片文字都不允许出框）
+function fit(e, maxW, min = 18) { let fs = parseFloat(getComputedStyle(e).fontSize); while (e.offsetWidth > maxW && fs > min) { fs -= 2; e.style.fontSize = fs + "px"; } }
+function makeOdo(e, n) {
+  e.classList.add("odo");
+  e.innerHTML = Array.from({ length: n }, () => `<span class="odc"><span class="ods">${[0,1,2,3,4,5,6,7,8,9,0].map(d => `<b>${d}</b>`).join("")}</span></span>`).join("");
+}
+function setOdo(e, v) {
+  const cols = [...e.children], n = cols.length;
+  cols.forEach((c, i) => { const k = n - 1 - i, base = Math.pow(10, k);
+    let pos = Math.floor(v / base) % 10;
+    pos += k === 0 ? v - Math.floor(v) : clamp((v % base) - (base - 1));
+    c.firstChild.style.transform = `translateY(${-pos}em)`; c.style.opacity = k === 0 || v >= base - 1 ? 1 : 0; });
+}
+function drawPath(p, prog) { p.style.strokeDasharray = "1 1"; p.style.strokeDashoffset = 1 - prog; p.style.opacity = prog > 0 ? 1 : 0; }
+function flowDot(dot, path, u, t0) {
+  const v = u - t0; if (v <= 0) { dot.style.opacity = 0; return; }
+  const q = (v % 1.5) / 1.5, len = path.getTotalLength(), pt = path.getPointAtLength(len * eio(q));
+  dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y); dot.style.opacity = Math.sin(Math.PI * q);
+}
+const port = (svg, x, y) => svgEl(svg, "circle", { cx: x, cy: y, r: 8, fill: "#F2F2EF", stroke: "#151517", "stroke-width": 2.5 });
+const dotEl = svg => { const d = svgEl(svg, "circle", { r: 7, fill: "var(--accent)" }); d.style.filter = "drop-shadow(0 0 8px var(--accent))"; d.style.opacity = 0; return d; };
+const day = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
+
+// ———————————— 右侧小动画（panel）：在 1160–1800 的区域里画，返回 up / 光标路线 / 连线端口 ————————————
+const PX0 = 1160, PX1 = 1800;
+const PANEL = {
+  // 时间轴：笔头从左画到右，光标骑在笔头上；bars = 期间（粗红线），marks = 单日（节点；带 card 的在上方弹出卡片）
+  axis(p, el) {
+    const AY = 560, d0 = day(p.from), d1 = day(p.to), X = s => PX0 + (day(s) - d0) / (d1 - d0) * (PX1 - PX0), T = p.t ?? 1;
+    const svg = mk(el, `<svg class="lines" width="1920" height="1080"></svg>`);
+    const ax = svgEl(svg, "line", { x1: PX0, y1: AY, x2: PX0, y2: AY, stroke: "#151517", "stroke-width": 3, "stroke-linecap": "round" });
+    const pass = x => T + 1.8 * invEio((x - PX0) / (PX1 - PX0)), headX = u => lerp(PX0, PX1, eio(P(u, T, 1.8)));
+    const items = [];
+    // 每月 1 日标月份
+    for (let y = +p.from.slice(0, 4), m = +p.from.slice(5, 7); ; m++) { if (m > 12) { m = 1; y++; } const s = `${y}-${String(m).padStart(2, "0")}-01`;
+      if (day(s) > d1) break; if (day(s) < d0) continue;
+      const x = X(s), lb = mk(el, `<div style="left:${x - 4}px;top:${AY + 22}px;font:600 22px var(--sans)">${m}月</div>`);
+      svgEl(svg, "line", { x1: x, y1: AY - 8, x2: x, y2: AY, stroke: "#151517", "stroke-width": 2 });
+      items.push(u => { lb.style.opacity = clamp((headX(u) - x) / 30); }); }
+    (p.bars || []).forEach(b => { const x0 = X(b.from), x1 = X(b.to);
+      const ln = svgEl(svg, "line", { x1: x0, y1: AY, x2: x0, y2: AY, stroke: "var(--accent)", "stroke-width": 14, "stroke-linecap": "round" });
+      const pl = b.label && mk(el, `<div class="pill sm acc" style="left:${(x0 + x1) / 2}px;top:${b.pos === "above" ? AY - 104 : AY + 60}px">${b.label}</div>`);
+      items.push(u => { const hx = headX(u); ln.setAttribute("x2", clamp(hx, x0, x1)); ln.style.opacity = hx > x0 ? 1 : 0;
+        if (pl) enter(pl, u, pass(x1), { dy: -10, s: .85, base: "translateX(-50%)" }); }); });
+    (p.marks || []).forEach(m => { const x = X(m.at), acc = !!(m.accent || m.card);
+      const ring = acc && svgEl(svg, "circle", { cx: x, cy: AY, r: 10, fill: "none", stroke: "var(--accent)", "stroke-width": 3 });
+      const nd = svgEl(svg, "circle", { cx: x, cy: AY, r: 10, fill: acc ? "var(--accent)" : "#151517" }), tp = pass(x);
+      let card, stem, pl;
+      if (m.card) { stem = svgEl(svg, "line", { x1: x, y1: AY - 82, x2: x, y2: AY - 14, stroke: "#151517", "stroke-width": 2.5, "stroke-dasharray": "6 6" });
+        card = mk(el, `<div class="cw" style="left:${clamp(x - 130, PX0 - 40, PX1 - 220)}px;top:${AY - 200}px;width:260px;height:118px;padding:20px 24px">
+          <div class="pill sm" style="position:absolute;left:22px;top:-22px;height:40px;font-size:20px">${m.label}</div>
+          <div style="font:600 30px var(--sans);margin-top:12px;white-space:nowrap">${m.card.title}</div>
+          ${m.card.sub ? `<div style="font:500 20px var(--sans);color:var(--mid);margin-top:6px;white-space:nowrap">${m.card.sub}</div>` : ""}</div>`); }
+      else pl = mk(el, `<div class="pill sm" style="left:${x}px;top:${m.pos === "above" ? AY - 104 : AY + 60}px">${m.label}</div>`);
+      items.push(u => { nd.style.opacity = u > tp ? 1 : 0; nd.setAttribute("r", 10 * spring(P(u, tp, .5)));
+        if (ring) { const rr = ((u - tp) % 1.4 + 1.4) % 1.4 / 1.4; ring.setAttribute("r", 10 + 28 * eo(rr)); ring.style.opacity = u > tp ? (1 - rr) * .9 : 0; }
+        if (card) { enter(card, u, tp + .1, { dy: 26, s: .9 }); stem.style.opacity = clamp((u - tp) / .3); }
+        if (pl) enter(pl, u, tp + .05, { dy: -10, s: .85, base: "translateX(-50%)" }); }); });
+    const hd = svgEl(svg, "circle", { cy: AY, r: 8, fill: "var(--accent)" }); hd.style.filter = "drop-shadow(0 0 10px var(--accent))";
+    const cardM = (p.marks || []).find(m => m.card);
+    return {
+      port: [PX0 - 14, AY],
+      up(u) { const hx = headX(u); ax.setAttribute("x2", hx); hd.setAttribute("cx", hx); hd.style.opacity = u > T && u < T + 2.3 ? 1 - P(u, T + 2, .3) : 0; items.forEach(f => f(u)); },
+      cur: [[T, PX0 + 18, AY + 26], [T + 1.8, PX1 + 18, AY + 26], ...(cardM ? [[T + 2.3, clamp(X(cardM.at) + 30, PX0, PX1 - 100), AY - 90]] : [])],
+      follow: [{ a: T, b: T + 1.8, fn: u => [headX(u) + 18, AY + 26] }],
+    };
+  },
+  // 立体柱状图：数字逐位滚动；accent 的柱子用强调色，其余随后变淡；ref = 参考虚线（如 200 分）
+  bars(p, el) {
+    const BB = 800, HM = 440, n = p.items.length, sp = (PX1 - 20 - PX0) / n, BW = Math.min(70, sp * .55), DEP = 20, DH = 14, T = p.t ?? 1;
+    const max = p.max ?? Math.max(...p.items.map(i => i.value)) * 1.25, xs = i => PX0 + 20 + sp * (i + .5), hasAcc = p.items.some(i => i.accent);
+    const svg = mk(el, `<svg class="lines" width="1920" height="1080"></svg>`);
+    const base = svgEl(svg, "line", { x1: PX0 + 20, x2: PX1, y1: BB, y2: BB, stroke: "#151517", "stroke-width": 2 });
+    const refY = p.ref ? BB - p.ref.value / max * HM : 0;
+    const ref = p.ref && svgEl(svg, "line", { x1: PX0 + 20, x2: PX0 + 20, y1: refY, y2: refY, stroke: "#151517", "stroke-width": 2, "stroke-dasharray": "8 8" });
+    const refL = p.ref && mk(el, `<div style="left:${PX1 + 8}px;top:${refY - 15}px;font:600 22px var(--num);white-space:nowrap">${p.ref.label ?? p.ref.value}</div>`);
+    const digits = String(Math.round(Math.max(...p.items.map(i => i.value)))).length;
+    const bars = p.items.map((it, i) => { const x = xs(i), a = !!it.accent;
+      const g = mk(el, `<div class="abs">
+        <div class="abs bf" style="left:${x - BW / 2}px;width:${BW}px;background:${a ? "var(--accent)" : "#1E1E22"}"></div>
+        <div class="abs bs" style="left:${x + BW / 2}px;width:${DEP}px;background:${a ? "var(--accent-d)" : "#0E0E11"}"></div>
+        <div class="abs bt" style="left:${x - BW / 2}px;width:${BW + DEP}px;height:${DH}px;background:${a ? "var(--accent-l)" : "#3A3A42"};clip-path:polygon(0 ${DH}px, ${BW}px ${DH}px, ${BW + DEP}px 0, ${DEP}px 0)"></div>
+        <div class="abs bn" style="left:${x - 70}px;width:140px;text-align:center;font-size:36px;color:${a ? "var(--accent)" : "var(--ink)"}"><span class="o" style="background:var(--bg);padding:2px 6px;border-radius:6px"></span></div>
+        <div class="abs" style="left:${x - sp / 2}px;width:${sp}px;top:${BB + 16}px;text-align:center;font:600 22px var(--sans);white-space:nowrap">${it.label}</div></div>`);
+      makeOdo(g.querySelector(".o"), digits); return { g, it, x }; });
+    const ai = Math.max(0, p.items.findIndex(i => i.accent)), ah = p.items[ai].value / max * HM;
+    return {
+      port: [PX0 - 10, 690],
+      up(u) {
+        base.style.opacity = clamp((u - T + .1) / .3);
+        bars.forEach(({ g, it }, i) => { const q = P(u, T + i * .12, 1.2), h = Math.max(0, it.value / max * HM * spring(q)), top = BB - h;
+          g.style.opacity = q > 0 ? (hasAcc && !it.accent && u > T + 1.5 ? lerp(1, .38, eo(P(u, T + 1.5, .5))) : 1) : 0;
+          const f = g.querySelector(".bf"), s = g.querySelector(".bs"), tp = g.querySelector(".bt"), nn = g.querySelector(".bn");
+          f.style.top = top + "px"; f.style.height = h + "px";
+          s.style.top = top - DH + "px"; s.style.height = h + DH + "px"; s.style.clipPath = `polygon(0 ${DH}px, ${DEP}px 0, ${DEP}px ${h}px, 0 ${h + DH}px)`;
+          tp.style.top = top - DH + "px"; nn.style.top = top - DH - 48 + "px";
+          setOdo(nn.querySelector(".o"), Math.round(it.value * eo(P(u, T + i * .12, 1.5)) * 100) / 100); });
+        if (ref) { ref.setAttribute("x2", lerp(PX0 + 20, PX1, eo(P(u, T + 1.8, .8)))); ref.style.opacity = u > T + 1.8 ? 1 : 0; enter(refL, u, T + 2.3, { dx: -10, dy: 0 }); }
+      },
+      cur: [[T + 1.6, xs(ai) + 2, BB - ah / 2]],
+    };
+  },
+  // 要点卡片：一张张往下出现（tag 是左侧黑胶囊，accent 的卡片带强调色描边）
+  list(p, el) {
+    const T = p.t ?? 1, its = p.items, n = its.length, H = its.some(i => i.sub) ? 104 : 80, G = 18, y0 = p.top ?? 330, W = PX1 - PX0;
+    const cards = its.map((it, i) => { const d = mk(el, `<div class="cw" style="left:${PX0}px;top:${y0 + i * (H + G)}px;width:${W}px;height:${H}px;border-radius:16px;display:flex;align-items:center;gap:18px;padding:0 24px;${it.accent ? "box-shadow:0 0 0 2.5px var(--accent), 0 18px 48px rgba(20,20,30,.10)" : ""}">
+      ${it.tag ? `<div class="pill sm ${it.accent ? "acc" : ""}" style="flex:none">${it.tag}</div>` : ""}
+      <div style="min-width:0"><div class="lt" style="font:600 28px var(--sans);white-space:nowrap">${it.title}</div>
+      ${it.sub ? `<div class="ls" style="font:500 20px var(--sans);color:var(--mid);margin-top:6px;white-space:nowrap">${it.sub}</div>` : ""}</div></div>`);
+      const tw = d.querySelector(".pill") ? d.querySelector(".pill").offsetWidth + 18 : 0;
+      fit(d.querySelector(".lt"), W - tw - 60); if (d.querySelector(".ls")) fit(d.querySelector(".ls"), W - tw - 60, 14); return d; });
+    return {
+      port: [PX0 - 10, y0 + H / 2],
+      up(u) { cards.forEach((c, i) => enter(c, u, T + i * .45, { dy: 18, dx: -10 })); },
+      cur: [[T + (n - 1) * .45 + .4, PX1 - 50, y0 + (n - 1) * (H + G) + H / 2 + 14]],
+    };
+  },
+  // 配分：几张小卡相加 = 总分（逐位滚动）；toggle = 二选一开关（理科选物理 / 化学）
+  sum(p, el) {
+    const n = p.items.length, sp = Math.min(196, (PX1 - PX0) / n), T = p.t ?? 1, total = p.total ?? p.items.reduce((a, i) => a + i.value, 0);
+    const cards = p.items.map((it, i) => mk(el, `<div class="cw" style="left:${PX0 + 20 + i * sp}px;top:300px;width:${sp - 36}px;height:170px;padding:20px 22px;border-radius:14px">
+      <div style="font:600 22px var(--sans);color:var(--mid);white-space:nowrap">${it.label}</div><div style="font:700 62px var(--num);margin-top:18px;letter-spacing:-1px">${it.value}</div></div>`));
+    const plus = p.items.slice(1).map((_, i) => mk(el, `<div style="left:${PX0 + 20 + (i + 1) * sp - 30}px;top:356px;font:300 34px var(--num);color:var(--soft)">+</div>`));
+    const eq = mk(el, `<div style="left:${PX0 + 24}px;top:520px;display:flex;align-items:baseline;gap:18px">
+      <span style="font:300 56px var(--num);color:var(--soft)">=</span><span class="o" style="font-size:104px;color:var(--accent)"></span>
+      ${p.totalLabel ? `<span style="font:600 26px var(--sans);color:var(--mid)">${p.totalLabel}</span>` : ""}</div>`);
+    const odo = eq.querySelector(".o"); makeOdo(odo, String(total).length);
+    const tg = p.toggle; let tgEl, knob, ks, ns, kc = p.items.length - 1;
+    if (tg) { kc = tg.card ?? kc;
+      tgEl = mk(el, `<div style="left:${PX0 + 24}px;top:700px;width:620px;height:110px">
+        ${tg.label ? `<div style="font:600 24px var(--sans);color:var(--mid)">${tg.label}</div>` : ""}
+        <div class="abs" style="left:0;top:46px;width:300px;height:56px;border-radius:999px;background:#E6E6E2">
+          <div class="abs knob" style="left:4px;top:4px;width:146px;height:48px;border-radius:999px;background:#151517"></div>
+          ${tg.options.map((o, i) => `<div class="abs ko" style="left:${4 + i * 146}px;top:4px;width:146px;height:48px;line-height:48px;text-align:center;font:600 24px var(--sans)">${o}</div>`).join("")}</div>
+        <div class="abs" style="left:320px;top:58px;width:300px;height:34px;font:600 24px var(--sans);color:var(--accent)">
+          ${(tg.notes || []).map(s => `<span class="abs kn" style="white-space:nowrap">${s}</span>`).join("")}</div></div>`);
+      knob = tgEl.querySelector(".knob"); ks = [...tgEl.querySelectorAll(".ko")]; ns = [...tgEl.querySelectorAll(".kn")]; }
+    const TT = tg ? at(tg, T + 3.2) : 0;
+    return {
+      port: [PX0 - 10, 385],
+      up(u) {
+        cards.forEach((c, i) => { enter(c, u, T + i * .15, { dy: 16 });
+          if (tg && i === kc) c.style.boxShadow = u > TT - .9 ? `0 0 0 ${2.5 * eo(P(u, TT - .9, .3))}px var(--accent), 0 18px 48px rgba(20,20,30,.10)` : ""; });
+        plus.forEach((e, i) => enter(e, u, T + .2 + i * .15, { dy: 0 }));
+        enter(eq, u, T + .7, { dy: 10 }); setOdo(odo, Math.round(total * eo(P(u, T + .8, 1.4)) * 100) / 100);
+        if (tg) { enter(tgEl, u, TT - 1.1, { dy: 10 }); const k = spring(P(u, TT, .55)); knob.style.transform = `translateX(${146 * k}px)`;
+          ks.forEach((e, i) => e.style.color = (k < .5) === (i === 0) ? "#fff" : "var(--ink)");
+          const w = eo(P(u, TT + .05, .4)); if (ns[0]) ns[0].style.opacity = 1 - w; if (ns[1]) ns[1].style.opacity = w; }
+      },
+      cur: tg ? [[TT - .5, PX0 + 24 + 223, 788], [TT, PX0 + 24 + 223, 788]] : [[T + 2.2, PX1 - 60, 600]],
+      ripple: tg ? [TT] : [],
+    };
+  },
+};
+
+// ———————————— 场景 ————————————
+const IMGS = {};
+const BUILD = {
+  // 深色大标题（开场 / 收尾）。lines 只写真正要说的话，不加多余的小标题、说明文字。
+  // card: { img, source, tag, b/e } —— 说到这句时标题上移缩小，官方截图卡从下面升起（同一页多一拍动画）
+  hero(sc, el) {
+    const lines = sc.lines || ["<em>下课</em>"], n = lines.length, dark = sc._dark, C = sc.card;
+    const sizes = sc.sizes || lines.map((_, i) => n === 1 ? 128 : i === n - 1 ? 112 : 66);
+    const grp = mk(el, `<div class="pw" style="transform-origin:960px 300px"></div>`);
+    let y = 520 - (sizes.reduce((a, s) => a + s * 1.15, 0) + 26 * (n - 1)) / 2;
+    const els = lines.map((s, i) => { const d = mk(grp, `<div class="title" style="left:0;top:${y}px;font-size:${sizes[i]}px;color:${dark ? "#fff" : "var(--ink)"}">${s}</div>`);
+      y += sizes[i] * 1.15 + 26; fit(d, 1680); d.style.left = (1920 - d.offsetWidth) / 2 + "px"; splitChars(d); return d; });
+    const t0 = sc._E + .25;
+    let card, CT = 0;
+    if (C) { const im = IMGS[C.img]; let h = 500, w = im.naturalWidth * h / im.naturalHeight; if (w > 1100) { w = 1100; h = im.naturalHeight * w / im.naturalWidth; }
+      const hd = C.source ? 66 : 14; CT = at(C, t0 + 2);
+      card = mk(el, `<div class="cw src" style="left:${960 - (w + 28) / 2}px;top:${930 - hd - h - 14}px;width:${w + 28}px;height:${hd + h + 14}px">
+        ${C.source ? `<div class="hd"><i></i><b>${C.source}</b>${C.tag ? `<em>${C.tag}</em>` : ""}</div>` : ""}
+        <div class="im" style="top:${hd}px;width:${w}px;height:${h}px"><img src="${C.img}" style="width:${w}px"></div></div>`); }
+    return { up(u) {
+      els.forEach((d, i) => charsIn(d, u, t0 + i * .45, i === n - 1 ? .05 : .045));
+      if (card) { const k = spring(P(u, CT, .9)); grp.style.transform = `translateY(${-210 * k}px) scale(${1 - .4 * k})`; cardIn(card, u, CT + .1); }
+    }, cur: [] };
+  },
+  // 吐槽 / 原话卡片 + 右侧关键词（关键词出现时卡片变淡）。
+  // notice: { tag, title, right, b } —— 顶部通知卡（如“合格发表”）；cards 可以各写 b/e，逐句出现并逐字打出
+  quotes(sc, el) {
+    const cards = sc.cards.map(c => typeof c === "string" ? { text: c } : c), n = cards.length, CH = 112, G = 28, N = sc.notice, D = sc._E;
+    const top0 = 520 - (n * CH + (n - 1) * G) / 2 + (N ? 70 : 0);
+    const nt = N ? at(N, D + .2) : 0;
+    const note = N && mk(el, `<div class="cw" style="left:200px;top:${top0 - 150}px;width:980px;height:92px;display:flex;align-items:center;gap:20px;padding:0 26px">
+      ${N.tag ? `<div class="pill sm acc" style="flex:none">${N.tag}</div>` : ""}<div class="nt" style="font:600 28px var(--sans);white-space:nowrap">${N.title}</div>
+      <div style="flex:1"></div>${N.right ? `<div style="font:600 22px var(--num), var(--sans);color:var(--mid);white-space:nowrap">${N.right}</div>` : ""}</div>`);
+    if (note) fit(note.querySelector(".nt"), 560);
+    const ce = cards.map((c, i) => { const d = mk(el, `<div class="cw" style="left:200px;top:${top0 + i * (CH + G)}px;width:980px;height:${CH}px;display:flex;align-items:center;gap:22px;padding:0 30px">
+      <div style="width:52px;height:52px;border-radius:50%;background:#E4E4E0;flex:none"></div>
+      <div class="qt" style="font:500 30px var(--sans);white-space:nowrap">${c.text}</div><div style="flex:1"></div>
+      ${c.likes ? `<div style="font:500 20px var(--sans);color:var(--soft)">👍 ${c.likes}</div>` : ""}</div>`);
+      const q = d.querySelector(".qt"); fit(q, 820); const chars = [...q.textContent]; q.innerHTML = chars.map(ch => `<span>${ch}</span>`).join("");
+      return { d, sp: [...q.children], t: at(c, N ? nt + 1 + i * .5 : D + .2 + i * .22) }; });
+    const m = (sc.side || []).length, sideTop = 520 - (m * 100) / 2 - 10;
+    const side = (sc.side || []).map((s, i) => { const d = mk(el, `<div class="title" style="left:1250px;top:${sideTop + i * 100}px;font-size:68px">${s.text}</div>`);
+      fit(d, 600); splitChars(d); return { d, t: at(s, D + 2 + i * .6) }; });
+    const t1 = side.length ? side[0].t : 99, last = n - 1, lastY = top0 + last * (CH + G) + CH / 2 + 18;
+    const cur = [[D, 1560, 960]];
+    if (note) cur.push([nt + .6, 1120, top0 - 104 + 30]);
+    ce.forEach((c, i) => cur.push([c.t + .5, 1000, top0 + i * (CH + G) + CH / 2 + 18]));
+    if (side.length) cur.push([t1 - .1, 1000, lastY], [t1 + .6, 1190, sideTop + m * 100 + 60]);
+    return {
+      up(u) {
+        if (note) { enter(note, u, nt, { dy: -20 }); if (u > ce[0].t) note.style.opacity = lerp(1, .55, eo(P(u, ce[0].t, .5))); }
+        ce.forEach(({ d, sp, t }, i) => { enter(d, u, t, { dy: 30, base: `rotate(${-1.6 + i * .8}deg)` });
+          const dur = Math.min(1.2, sp.length * .04); sp.forEach((x, k) => { x.style.opacity = u > t + .2 + dur * k / sp.length ? 1 : 0; });
+          if (u > t1 - .2) d.style.opacity = lerp(1, .45, eo(P(u, t1 - .2, .6)));
+          d.style.boxShadow = i === last && u > t + .6 && u < t1 - .2 ? "0 0 0 3px var(--accent), 0 18px 48px rgba(20,20,30,.12)" : ""; });
+        side.forEach(s => charsIn(s.d, u, s.t));
+      },
+      cur,
+    };
+  },
+  // 几条路线卡片 → 光标点开其中一张 → 右侧连出要点节点链（最后一个先是“?”，点一下变成结论）
+  routes(sc, el) {
+    const cs = sc.cards, n = cs.length, x0 = 960 - (n * 400 + (n - 1) * 40) / 2, D = sc._E;
+    const pk = sc.pick ?? { card: n - 1 }, pt = at(pk, D + 2.6), ch = sc.chain, ct = at(ch, pt + 1.6);
+    const cards = cs.map((c, i) => mk(el, `<div class="cd" style="left:${x0 + i * 440}px;top:330px;width:400px;height:240px;padding:34px 36px">
+      <div style="font:600 46px var(--sans);white-space:nowrap">${c.title}</div>
+      ${c.sub ? `<div style="font:500 24px var(--sans);color:#9A9AA0;margin-top:10px;white-space:nowrap">${c.sub}</div>` : ""}
+      ${c.tag ? `<div class="pill sm" style="position:absolute;left:36px;bottom:30px;background:rgba(255,255,255,.1);box-shadow:none">${c.tag}</div>` : ""}
+      <div class="ring" style="position:absolute;inset:-9px;border-radius:26px;border:3px solid var(--accent);opacity:0"></div></div>`));
+    const svg = mk(el, `<svg class="lines" width="1920" height="1080"></svg>`);
+    const items = ch ? ch.items : [], k = items.length, ph = ch && ch.reveal !== false && k > 1;
+    const pills = items.map((s, i) => mk(el, `<div class="pill ${i === k - 1 ? "acc" : ""}" style="left:0;top:512px">${s}</div>`));
+    const ghost = ph ? mk(el, `<div class="pill ghost" style="left:0;top:512px;width:${pills[k - 1].offsetWidth}px">?</div>`) : null;
+    let gap = 90; const ws = pills.map(p => p.offsetWidth), need = ws.reduce((a, b) => a + b, 0) + gap * k;
+    if (580 + need > 1820) gap = Math.max(40, (1820 - 580 - ws.reduce((a, b) => a + b, 0)) / k);
+    let x = 580 + gap; const segs = [], xs = [];
+    pills.forEach((p, i) => { p.style.left = x + "px"; xs.push(x); segs.push(svgEl(svg, "path", { d: `M${x - gap} 540 L${x} 540`, pathLength: 1, fill: "none", stroke: "#151517", "stroke-width": 2.5 })); x += ws[i] + gap; });
+    if (ghost) ghost.style.left = xs[k - 1] + "px";
+    const pr = port(svg, 580, 540), dot = dotEl(svg), endX = xs[k - 1] || 580;
+    const cur = [[D, 1560, 860]];
+    cs.forEach((_, i) => { if (i !== pk.card) cur.push([D + 1 + i * .5, x0 + i * 440 + 240, 480]); });
+    const cx = x0 + pk.card * 440 + 260;
+    cur.push([pt - .3, cx, 480], [pt + .2, cx, 480], [pt + 1.3, 560, 600]);
+    const tPh = ct + (k - 1) * .5 + .2, tClick = ct + k * .5 + .5;
+    if (ph) cur.push([tPh + .3, 560, 600], [tClick - .1, endX + ws[k - 1] / 2, 562], [tClick + .3, endX + ws[k - 1] / 2, 562]);
+    return {
+      up(u) {
+        const mv = spring(P(u, pt + .7, .9));
+        cards.forEach((c, i) => { const p = enter(c, u, D + .2 + i * .12, { dy: 24 });
+          if (i !== pk.card) { if (u > pt + .1) { const f = eo(P(u, pt + .1, .5)), o = eo(P(u, pt + .6, .5)); c.style.opacity = (1 - .6 * f) * (1 - o); c.style.filter = `blur(${8 * o}px)`; c.style.transform = `translateY(${-16 * o}px)`; } }
+          else { if (p >= 1) c.style.transform = `translate(${(180 - (x0 + i * 440)) * mv}px, ${90 * mv - 10 * eo(P(u, pt, .3)) * (1 - mv)}px)`;
+            const r = c.querySelector(".ring"); r.style.opacity = eo(P(u, pt, .25)); } });
+        pr.style.opacity = u > ct - .05 ? 1 : 0;
+        segs.forEach((s, i) => drawPath(s, eo(P(u, ct + i * .5, .35))));
+        pills.forEach((p, i) => { if (i === k - 1 && ph) enter(p, u, tClick + .05, { dy: 0, s: .7, blur: 6 }); else enter(p, u, ct + i * .5 + .25, { dy: 0, s: .8 }); });
+        if (ghost) { enter(ghost, u, tPh, { dy: 0, s: .8 }); if (u > tClick) { const q = eo(P(u, tClick, .25)); ghost.style.opacity = 1 - q; ghost.style.transform = `scale(${1 + .1 * q})`; } }
+        if (k) { const fl = u - (ph ? tClick + .4 : ct + k * .5 + .3);
+          if (fl > 0) { const q = (fl % 1.6) / 1.6; dot.setAttribute("cx", lerp(580, endX, eio(q))); dot.setAttribute("cy", 540); dot.style.opacity = Math.sin(Math.PI * q); } else dot.style.opacity = 0; }
+      },
+      cur, ripple: [pt, ...(ph ? [tClick] : [])],
+    };
+  },
+  // 官方资料卡（顶部出处栏）+ 光标拖拽框选 + 框外压暗 + 胶囊；有 panel 时连线到右侧小动画。
+  // select 可以写成数组（依次框选同一张图的几处）；panels 写成数组时右侧小动画按时间依次切换（同一张图不换场景）
+  evidence(sc, el) {
+    const PANS = [].concat(sc.panels || sc.panel || []), hasP = PANS.length > 0;
+    const im = IMGS[sc.img], iw = im.naturalWidth, ih = im.naturalHeight, D = sc._E, hd = sc.source ? 66 : 14;
+    let W = hasP ? (sc.leftW || 920) : (sc.width || 1500), s = (W - 28) / iw, h = ih * s;
+    const maxH = sc.maxH || (hasP ? 620 : 700); if (h > maxH) { s = maxH / ih; h = maxH; W = iw * s + 28; }
+    const cx = hasP ? 100 : 960 - W / 2, cy = Math.max(110, 525 - (hd + h + 14) / 2), ox = cx + 14, oy = cy + hd;
+    const card = mk(el, `<div class="cw src" style="left:${cx}px;top:${cy}px;width:${W}px;height:${hd + h + 14}px">
+      ${sc.source ? `<div class="hd"><i></i><b>${sc.source}</b>${sc.tag ? `<em>${sc.tag}</em>` : ""}</div>` : ""}
+      <div class="im" style="top:${hd}px;width:${W - 28}px;height:${h}px"><img src="${sc.img}" style="width:${W - 28}px"></div></div>`);
+    const view = card.querySelector(".im");
+    // 框外压暗：默认白色淡化；dim: "dark" 时四周变暗（过去问原题这类“聚焦题目形式”的页面用）
+    const DIM = sc.dim === "dark" ? "rgba(18,18,22," : "rgba(255,255,255,", DIMA = sc.dim === "dark" ? .58 : .62;
+    const SELS = [].concat(sc.select || []).map((S, i) => ({ S, B: [ox + S.box[0] * s, oy + S.box[1] * s, S.box[2] * s, S.box[3] * s], ST: at(S, D + 1.6 + i * 3), e: mk(view, `<div class="sel"></div>`) }));
+    SELS.forEach((x, i) => { x.next = SELS[i + 1] ? SELS[i + 1].ST : 1e9; });
+    const T0 = SELS.length ? SELS[0].ST + 1.4 : D + 1;
+    const title = sc.title && mk(el, `<div class="title" style="left:${PX0}px;top:250px;font-size:50px">${sc.title}</div>`);
+    if (title) { fit(title, PX1 - PX0); splitChars(title); }
+    const note = sc.note && mk(el, `<div style="left:${PX0 + 4}px;top:322px;font:500 22px var(--sans);color:var(--mid);white-space:nowrap">${sc.note}</div>`);
+    const pl = sc.pill && mk(el, `<div class="pill acc" style="left:0;top:0">${sc.pill.text}</div>`), plS = SELS[sc.pill?.sel ?? 0];
+    if (pl) { const w = pl.offsetWidth, q = plS ? plS.B : [ox + W / 2, oy + h - 80, 0, 0];
+      pl.style.left = clamp(q[0] + q[2] - w, 70, 1850 - w) + "px"; pl.style.top = Math.min(q[1] + q[3] + 26, 900) + "px"; }
+    const PLT = pl ? at(sc.pill, (plS ? plS.ST : D) + .8) : 0;
+    // 右侧小动画：每个 panel 一个容器，到下一个 panel 前 0.35 秒淡出
+    const PN = PANS.map((p, i) => { const box = mk(el, `<div class="pw"></div>`), T = at(p, i ? T0 + 3 * i : T0);
+      const tt = p.title && mk(box, `<div class="title" style="left:${PX0}px;top:250px;font-size:50px">${p.title}</div>`);
+      if (tt) { fit(tt, PX1 - PX0); splitChars(tt); }
+      return { box, T, tt, r: PANEL[p.kind]({ ...p, t: T }, box) }; });
+    PN.forEach((x, i) => { x.end = PN[i + 1] ? PN[i + 1].T - .35 : 1e9; });
+    const panelAt = u => PN.filter(x => u >= x.T - .6).pop() || PN[0];
+    // 连线：每次框选各一条（从选框右侧到当时那个小动画的端口），下一次框选开始时收起
+    const svg = mk(el, `<svg class="lines" width="1920" height="1080"></svg>`);
+    const LINKS = !hasP ? [] : (SELS.length ? SELS : [null]).map((x, i) => { const a = x ? [x.B[0] + x.B[2], x.B[1] + x.B[3] / 2] : [cx + W, cy + (hd + h) / 2];
+      const LT = x ? (i ? x.ST + .85 : Math.max(x.ST + .85, PN[0].T - .5)) : Math.max(D + 1, PN[0].T - .5), b = panelAt(LT + .6).r.port;
+      const path = svgEl(svg, "path", { d: `M${a[0]},${a[1]} C${a[0] + 200},${a[1]} ${b[0] - 200},${b[1]} ${b[0]},${b[1]}`, pathLength: 1, fill: "none", stroke: "#151517", "stroke-width": 2.5 });
+      return { path, p0: port(svg, ...a), p1: port(svg, ...b), dot: dotEl(svg), LT, end: x ? x.next : 1e9 }; });
+    const cur = [[D, 1500, 900]], press = [], ripple = [];
+    SELS.forEach(x => { const B = x.B; cur.push([x.ST - .1, B[0], B[1]], [x.ST, B[0], B[1]], [x.ST + .75, B[0] + B[2], B[1] + B[3]], [x.ST + .9, B[0] + B[2], B[1] + B[3]]);
+      press.push([x.ST, x.ST + .75]); ripple.push(x.ST + .75); });
+    PN.forEach(x => (x.r.cur || []).forEach(c => cur.push(c)));
+    return {
+      up(u) {
+        cardIn(card, u, D);
+        SELS.forEach(x => { const [wx, wy] = curLocal(sc, sc.start + Math.min(u, x.ST + .75)), B = x.B, x0 = B[0] - ox, y0 = B[1] - oy, gone = eo(P(u, x.next, .3));
+          Object.assign(x.e.style, { left: x0 + "px", top: y0 + "px", width: Math.max(0, clamp(wx - ox, x0, x0 + B[2]) - x0) + "px", height: Math.max(0, clamp(wy - oy, y0, y0 + B[3]) - y0) + "px",
+            opacity: u > x.ST ? 1 - gone : 0, boxShadow: `0 0 0 3000px ${DIM}${(DIMA * eo(P(u, x.ST + .8, .5)) * (1 - gone)).toFixed(3)})` }); });
+        if (pl) enter(pl, u, PLT, { dy: 0, s: .7 });
+        if (title) charsIn(title, u, hasP ? PN[0].T - .3 : D + .6); if (note) enter(note, u, hasP ? PN[0].T : D + .6, { dy: 8 });
+        LINKS.forEach(l => { const g = 1 - eo(P(u, l.end, .3)); drawPath(l.path, eio(P(u, l.LT, .55)) * (g > 0 ? 1 : 0)); l.path.style.opacity = u > l.LT ? g : 0;
+          l.p0.style.opacity = u > l.LT - .05 ? g : 0; l.p1.style.opacity = u > l.LT + .5 ? g : 0; flowDot(l.dot, l.path, u, l.LT + .7); if (g < 1) l.dot.style.opacity = 0; });
+        PN.forEach(x => { const o = 1 - eo(P(u, x.end, .3)); x.box.style.opacity = o; x.box.style.visibility = o > 0 ? "visible" : "hidden";
+          if (o > 0) { if (x.tt) charsIn(x.tt, u, x.T - .3); x.r.up(u); } });
+      },
+      cur, press, ripple: ripple.concat(...PN.map(x => x.r.ripple || [])), follow: [].concat(...PN.map(x => x.r.follow || [])),
+    };
+  },
+  // 整页小动画（不配资料图时用）：panel 放大 1.3 倍居中
+  panel(sc, el) {
+    const k = sc.scale ?? 1.3, pw = mk(el, `<div class="pw" style="transform:translate(${960 - 1480 * k}px, ${560 - 555 * k}px) scale(${k})"></div>`);
+    const p = PANEL[sc.panel.kind]({ ...sc.panel, t: at(sc.panel, sc._D + .6) }, pw);
+    const title = sc.title && mk(el, `<div class="title" style="left:200px;top:130px;font-size:56px">${sc.title}</div>`);
+    if (title) { fit(title, 1500); splitChars(title); }
+    sc._map = (x, y) => [960 - 1480 * k + x * k, 560 - 555 * k + y * k];
+    return { up(u) { if (title) charsIn(title, u, sc._D + .2); p.up(u); }, cur: [[sc._D, 1480, 900], ...p.cur], follow: p.follow || [], ripple: p.ripple || [] };
+  },
+  // 参考资料页：编号 + 资料名 + 网址（太长自动简写）
+  refs(sc, el) {
+    const its = sc.items, two = its.length > 6, per = two ? Math.ceil(its.length / 2) : its.length, W = two ? 760 : 1400, H = 84, G = 16;
+    const x0 = two ? 960 - W - 20 : 960 - W / 2, y0 = 540 - (per * (H + G)) / 2 + 40;
+    const short = u => { const m = String(u).replace(/^https?:\/\//, ""); if (m.length <= 52) return m; const p = m.split("/"); return `${p[0]}/…/${p[p.length - 1]}`.slice(0, 60); };
+    const title = mk(el, `<div class="title" style="left:${x0}px;top:${y0 - 120}px;font-size:56px">本期参考<em>资料</em></div>`); splitChars(title);
+    const rows = its.map((it, i) => { const c = i % per, col = Math.floor(i / per);
+      const d = mk(el, `<div class="cw" style="left:${x0 + col * (W + 40)}px;top:${y0 + c * (H + G)}px;width:${W}px;height:${H}px;border-radius:14px;display:flex;align-items:center;gap:18px;padding:0 22px">
+        <div style="width:38px;height:38px;border-radius:50%;background:#151517;color:#fff;font:700 18px var(--num);display:flex;align-items:center;justify-content:center;flex:none">${i + 1}</div>
+        <div style="min-width:0"><div class="rt" style="font:600 24px var(--sans);white-space:nowrap">${it.title}</div>
+        <div style="font:500 17px var(--num);color:var(--mid);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${short(it.url)}</div></div></div>`);
+      fit(d.querySelector(".rt"), W - 110); return d; });
+    return { up(u) { charsIn(title, u, sc._E + .1); rows.forEach((r, i) => enter(r, u, sc._E + .4 + i * .1, { dy: 18 })); }, cur: [[sc._D, 1640, 940]] };
+  },
+};
+BUILD.end = BUILD.hero;
+
+function cardIn(card, u, t0) {
+  const p = P(u, t0, 1.3), sp = spring(p), a = eo(p);
+  card.style.opacity = p > 0 ? clamp(p * 3) : 0;
+  card.style.transform = `perspective(1800px) translateY(${60 * (1 - a)}px) rotateX(${12 * (1 - sp)}deg) rotateY(${16 * (1 - sp)}deg) rotateZ(${-1.5 * (1 - sp)}deg)`;
+  card.style.filter = p < 1 ? `blur(${7 * (1 - a)}px)` : "none";
+}
+// ———————————— 场景摆位、镜头、光标 ————————————
+let cx0 = 0, cy0 = 0;
+SCN.forEach((sc, i) => {
+  sc._dark = sc.dark ?? (sc.type === "hero" || sc.type === "end");
+  if (i) { if (sc.go === "down") cy0 += 1300; else if (sc.go === "up") cy0 -= 1300; else cx0 += 2400; }
+  sc._c = [cx0, cy0];
+  sc._D = i === 0 ? 0 : (sc.whip || sc._dark !== SCN[i - 1]._dark) ? .45 : .8;
+  sc._E = Math.max(0, sc._D - .3);   // 入场比镜头到位早 0.3 秒，落地时正好赶上镜头
+});
+const CAM = [[0, ...SCN[0]._c]], DK = [[0, SCN[0]._dark ? 1 : 0]], CA = [[0, SCN[0]._dark ? 0 : 1]];
+SCN.forEach((sc, i) => { if (!i) return; const pv = SCN[i - 1];
+  CAM.push([sc.start, ...pv._c], [sc.start + sc._D, ...sc._c]);
+  DK.push([sc.start, pv._dark ? 1 : 0], [sc.start + sc._D, sc._dark ? 1 : 0]);
+  CA.push([sc.start, pv._dark ? 0 : 1], [sc.start + sc._D, sc._dark ? 0 : 1]); });
+function keyAt(keys, t, ease = eio) {
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 0; i < keys.length - 1; i++) { const a = keys[i], b = keys[i + 1];
+    if (t <= b[0]) { const p = ease(P(t, a[0], b[0] - a[0])); return a.slice(1).map((v, j) => lerp(v, b[j + 1], p)); } }
+  return keys[keys.length - 1].slice(1);
+}
+const cam = t => keyAt(CAM, t), dark = t => keyAt(DK, t)[0], curAlpha = t => keyAt(CA, t)[0];
+const toWorld = (sc, x, y) => { const [mx, my] = sc._map ? sc._map(x, y) : [x, y]; return [sc._c[0] - 960 + mx, sc._c[1] - 540 + my]; };
+let CUR = [], FOLLOW = [], PRESS = [], RIP = [];
+function cursorAt(t) {
+  const f = FOLLOW.find(f => t >= f.a && t <= f.b); if (f) return f.fn(t);
+  if (!CUR.length) return [0, 0];
+  if (t <= CUR[0][0]) return CUR[0].slice(1);
+  for (let i = 0; i < CUR.length - 1; i++) { const a = CUR[i], b = CUR[i + 1];
+    if (t <= b[0]) { const mv = Math.min(b[0] - a[0], 1.0), p = eio(P(t, b[0] - mv, mv)), dx = b[1] - a[1], dy = b[2] - a[2];   // 只在到点前 1 秒内移动
+      const drag = PRESS.some(([s, e]) => a[0] >= s - 1e-6 && b[0] <= e + 1e-6), bow = drag ? 0 : Math.sin(Math.PI * p) * .12;
+      return [lerp(a[1], b[1], p) - dy * bow, lerp(a[2], b[2], p) + dx * bow]; } }
+  return CUR[CUR.length - 1].slice(1);
+}
+function curLocal(sc, t) { const [wx, wy] = cursorAt(t); return [wx - sc._c[0] + 960, wy - sc._c[1] + 540]; }
+
+// ———————————— 背景 ————————————
+const cv = $("#bg"), g = cv.getContext("2d");
+function drawBg(t, cx, cy, cs, ca) {
+  const dk = dark(t), mix = (a, b) => a.map((v, i) => Math.round(lerp(v, b[i], dk)));
+  g.fillStyle = `rgb(${mix([242, 242, 239], [11, 10, 14])})`; g.fillRect(0, 0, 1920, 1080);
+  if (dk > 0) {
+    const gr = g.createRadialGradient(960, 820, 0, 960, 820, 760);
+    gr.addColorStop(0, `rgba(${ACC_RGB},${.34 * dk})`); gr.addColorStop(1, `rgba(${ACC_RGB},0)`); g.fillStyle = gr; g.fillRect(0, 0, 1920, 1080);
+    g.lineWidth = 1.2;
+    for (let i = -26; i <= 26; i++) { const xb = 960 + i * 150; g.strokeStyle = `rgba(${ACC_RGB},${.2 * dk})`; g.beginPath(); g.moveTo(960 + (xb - 960) * .2, 700); g.lineTo(xb, 1080); g.stroke(); }
+    const ph = (t * .35) % 1;
+    for (let k = 0; k < 16; k++) { const y = 600 + 480 / (1 + (k + 1 - ph) * .55); if (y < 702) continue;
+      g.strokeStyle = `rgba(${ACC_RGB},${.22 * dk * clamp((y - 700) / 120)})`; g.beginPath(); g.moveTo(0, y); g.lineTo(1920, y); g.stroke(); }
+  }
+  const sp = 26, ox = ((960 - cx) % sp + sp) % sp, oy = ((540 - cy) % sp + sp) % sp, base = mix([207, 207, 202], [40, 38, 48]);
+  for (let x = ox; x < 1920; x += sp) for (let y = oy; y < 1080; y += sp) {
+    const h = ca * Math.pow(clamp(1 - Math.hypot(x - cs[0], y - cs[1]) / 150), 1.6);
+    g.fillStyle = h > .01 ? `rgb(${ACC_RGB.map((v, i) => Math.round(lerp(base[i], v, clamp(h * 1.3))))})` : `rgb(${base})`;
+    g.beginPath(); g.arc(x, y, 1.35 + 1.9 * h, 0, 6.2832); g.fill();
+  }
+}
+
+// ———————————— 每帧渲染 ————————————
+const world = $("#world"), fx = $("#fx"), cursor = $("#cursor"), mbg = $("#mbg");
+function render(t) {
+  const [cx, cy] = cam(t), dk = dark(t);
+  world.style.transform = `translate(${960 - cx}px, ${540 - cy}px)`;
+  const [px, py] = cam(t - 1 / 120), [nx, ny] = cam(t + 1 / 120), bx = Math.min(42, Math.abs((nx - px) * 60) / 180), by = Math.min(42, Math.abs((ny - py) * 60) / 180);
+  mbg.setAttribute("stdDeviation", `${bx.toFixed(2)} ${by.toFixed(2)}`); world.style.filter = bx + by > .4 ? "url(#mb)" : "none";
+
+  const [wx, wy] = cursorAt(t), cs = [wx - cx + 960, wy - cy + 540], ca = curAlpha(t);
+  const pr = PRESS.reduce((m, [a, b]) => Math.max(m, Math.min(P(t, a - .08, .08), 1 - P(t, b, .1))), 0);
+  cursor.style.opacity = ca; cursor.style.transform = `translate(${cs[0] - 6}px, ${cs[1] - 4}px) scale(${1 - .14 * pr})`;
+  cursor.style.filter = bx + by > .4 ? `blur(${Math.min(6, (bx + by) / 4)}px)` : "drop-shadow(0 4px 6px rgba(0,0,0,.25))";
+  fx.innerHTML = "";
+  RIP.forEach(c => { const u = t - c; if (u < 0 || u > .55) return; const [rx, ry] = cursorAt(c), r = document.createElement("div"); r.className = "ripple";
+    r.style.left = rx - cx + 960 + "px"; r.style.top = ry - cy + 540 + "px"; r.style.transform = `scale(${.15 + 1.25 * eo(u / .55)})`; r.style.opacity = 1 - u / .55; fx.appendChild(r); });
+  drawBg(t, cx, cy, cs, ca);
+
+  // HUD：右上章节胶囊（场景写了 chip 才显示）、字幕、水印
+  const cur = SCN.filter(s => t >= s.start).pop() || SCN[0], chip = $("#chip");
+  chip.style.background = dk > .5 ? "rgba(255,255,255,.10)" : "#151517";
+  if (cur.chip) { if ($("#chipT").textContent !== cur.chip) $("#chipT").textContent = cur.chip; const cu = t - cur.start - cur._D; chip.style.opacity = clamp(cu / .3); }
+  else chip.style.opacity = 0;
+  const sub = V.subs.find(s => t >= s.start && t < s.end);
+  $("#sub").textContent = sub ? sub.text : ""; $("#sub").style.color = dk > .5 ? "#fff" : "var(--ink)";
+  $("#brand").style.color = dk > .5 ? "#fff" : "var(--ink)";
+
+  SCN.forEach(sc => { if (t < sc.start - 1 || t > sc.end + 1.5) { sc._el.style.visibility = "hidden"; return; } sc._el.style.visibility = "visible"; sc._r.up(t - sc.start); });
+}
+
+window.ready = (async () => {
+  await document.fonts.ready;
+  const srcs = [...new Set(SCN.flatMap(s => [s.img, s.card && s.card.img]).filter(Boolean))];
+  await Promise.all(srcs.map(s => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = s; IMGS[s] = i; })));
+  SCN.forEach(sc => {
+    const el = mk(world, `<div class="scene"></div>`); el.style.left = sc._c[0] - 960 + "px"; el.style.top = sc._c[1] - 540 + "px"; sc._el = el;
+    if (!BUILD[sc.type]) throw new Error("流动动效没有这种场景类型：" + sc.type);
+    sc._r = BUILD[sc.type](sc, el);
+  });
+  SCN.forEach(sc => { const r = sc._r, W = (x, y) => toWorld(sc, x, y);
+    (r.cur || []).forEach(([u, x, y]) => CUR.push([sc.start + u, ...W(x, y)]));
+    (r.follow || []).forEach(f => FOLLOW.push({ a: sc.start + f.a, b: sc.start + f.b, fn: tt => W(...f.fn(tt - sc.start)) }));
+    (r.press || []).forEach(([a, b]) => PRESS.push([sc.start + a, sc.start + b]));
+    (r.ripple || []).forEach(u => RIP.push(sc.start + u)); });
+  CUR.sort((a, b) => a[0] - b[0]);
+  render(0);
+})();
+window.seek = render;
+if (!Q.has("render")) { const t0 = performance.now(); window.ready.then(() => (function loop() { render(((performance.now() - t0) / 1000) % V.total); requestAnimationFrame(loop); })()); }
+</script>
+</body>
+</html>

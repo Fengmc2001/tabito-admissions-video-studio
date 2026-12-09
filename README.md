@@ -1,6 +1,6 @@
 # 旅人教育宣传视频 · 第 35 期公开版
 
-本版按 2026 年 11 月营业一部第 31–35 期完工时的制作记录整理，截止第 35 期「龙谷大学 · 理工一般选拔」。这里的 Skill 和提示词用于日本大学入试资料核对、文稿、分镜和图文策划。
+收录截至第 35 期「龙谷大学 · 理工一般选拔」的制作 Skill、提示词和动效代码，用于日本大学入试讲解的资料核对、口播分镜和图文策划。
 
 ## Skills
 
@@ -10,6 +10,10 @@
 | [入试讲解视频](.agents/skills/manbo-explainer-video/SKILL.md) | 编写自然口播、字幕和画面分镜 |
 | [小红书入试图文](.agents/skills/xhs-explainer-post/SKILL.md) | 将同一期内容整理成手机端翻页图文 |
 | [微信公众号入试推文](.agents/skills/wechat-explainer-post/SKILL.md) | 按读者问题组织可编辑的微信长文 |
+
+## 动效代码
+
+[旧版流动动效](.agents/skills/manbo-explainer-video/references/旧版流动动效.md)提供第 35 期使用的竖屏代码、同一时期的横屏代码和可运行的示例分镜。
 
 ## 提示词
 
